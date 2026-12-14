@@ -1,0 +1,13 @@
+runs/
+*.dat
+*.zip
+*.pt
+*.h5
+*.csv
+*.jpg
+*.fits
+observations.js
+local.html
+galaxy-local.html
+.venv/
+__pycache__/
