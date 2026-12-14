@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NGC 2916 · Computational Science Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09121e;color:#f6f4ec;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1110px;margin:auto;padding:22px clamp(16px,4vw,48px) 36px}
+header,.row,.buttons,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:18px;border-bottom:1px solid #314355}
+.brand{font-weight:650;letter-spacing:-.4px}.brand b{color:#77ddd0;margin-right:10px}
+.tag,small{color:#aac2d4;font:12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:1px;text-transform:uppercase}
+h1{font:normal clamp(31px,4vw,48px)/1.1 Georgia,serif;letter-spacing:-1.4px;margin:24px 0 10px}p{color:#c1d1de;margin:8px 0 18px;max-width:84ch}
+.layout{display:grid;grid-template-columns:1.72fr 1fr;gap:18px;align-items:stretch}
+.sky,.panel{border-radius:17px;overflow:hidden;border:1px solid #314355;background:#101e2e}
+.sky{background:#060e1d;display:flex;flex-direction:column;justify-content:space-between}
+.panel{padding:20px;display:flex;flex-direction:column;gap:16px}
+canvas{display:block;width:100%;height:285px}
+.legend{padding:15px 18px 0;font-size:14px}.mint{color:#80e2d3}.gold{color:#ffd18c}
+.stats{border-top:1px solid #25364b;display:flex;padding:16px 18px;gap:20px;flex-wrap:wrap}
+.stats div{flex:1 1 145px}.stats strong{display:block;font-size:clamp(23px,3vw,33px);font-weight:500;letter-spacing:-1px}
+label,.row{font-size:14px}output,strong{font-variant-numeric:tabular-nums}output{font-weight:600;color:#ffd18c}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:#80e2d3;cursor:pointer;min-height:23px}
+input[type=checkbox]{accent-color:#80e2d3;width:17px;height:17px;margin:0}
+.check{display:flex;align-items:center;gap:9px}
+.help{font-size:13px;margin:5px 0 0;color:#acc1d2}
+button{font:600 14px system-ui,sans-serif;cursor:pointer;color:#ecf5ff;background:transparent;border:1px solid #47627a;border-radius:9px;padding:11px 12px;min-height:43px}
+button:hover{border-color:#80e2d3}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffd18c;outline-offset:3px}
+#play{flex:1;background:#80e2d3;color:#071c22;border-color:transparent}
+.buttons{margin-top:auto;gap:8px}
+.math{margin-top:18px;padding:18px 0;border-top:1px solid #314355}
+.eq{display:flex;align-items:baseline;gap:10px 28px;flex-wrap:wrap;font:clamp(18px,2.5vw,25px) Georgia,serif;margin:9px 0 14px}
+#numbers{color:#ffd18c;font:16px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+details{border-top:1px solid #314355;padding:12px 0}summary{cursor:pointer;color:#a6e9e0}a{color:#9ce4dc}sup{font-size:.72em}
+@media(max-width:790px){.layout{grid-template-columns:1fr}.panel{gap:12px}.stats{gap:10px;padding:12px 15px}.stats div{flex-basis:120px}canvas{height:250px}header{gap:5px}.legend{font-size:13px}}
+</style>
+<main>
+<header><div class="brand"><b>◉</b>Computational Science Lab</div></header>
+<h1>A que distância está a NGC 2916?</h1>
+<p>Duas galáxias espirais giram à mesma velocidade. Se uma parece dez vezes mais brilhante, será que a outra está dez vezes mais longe?</p>
+<div class="layout">
+<section class="sky" aria-label="Distâncias comparadas">
+<div class="legend"><span class="mint">● Referência em Virgem</span><span class="gold">● NGC 2916</span></div>
+<canvas id="plot" role="img" aria-label="Distâncias em megaparsecs medidas a partir do observador, em duas linhas de uma mesma escala."></canvas>
+<div class="stats"><div><small>Distância estimada</small><strong id="dist" class="gold"></strong></div><div><small>Fluxo da referência / alvo</small><strong id="flux"></strong></div></div>
+</section>
+<section class="panel" aria-label="Parâmetros do modelo">
+<div><small>Experimento</small><div class="help">A animação varia o brilho aparente. Cada quadro representa uma hipótese de distância.</div></div>
+<div><label class="row" for="dm">Diferença de magnitude <output id="dmVal"></output></label><input id="dm" type="range" min="0" max="3.5" step=".01" value="2.5"></div>
+<div><label class="row" for="ref">Distância de referência <output id="refVal"></output></label><input id="ref" type="range" min="10" max="25" step=".1" value="18.7"></div>
+<div><label class="check"><input type="checkbox" id="dust"> Corrigir a extinção pela poeira</label><p class="help">Extinção no exercício em banda V<br>NGC 2916 · 0,073 mag<br>Referência · 0,063 mag</p></div>
+<div class="buttons"><button type="button" id="play">Animar comparação</button><button type="button" id="reset">Restaurar</button></div>
+</section>
+</div>
+<div class="math">
+<small>Da magnitude à distância</small>
+<div class="eq"><span>d = d<sub>ref</sub> × 10<sup>(Δm − ΔA) / 5</sup></span><span id="numbers"></span></div>
+<p id="conclusion" aria-live="polite"></p>
+</div>
+<details><summary>Por que a rotação importa?</summary>
+<p>O exercício usa a relação de Tully–Fisher para supor que duas espirais comparáveis, com a mesma velocidade de rotação corrigida, têm a mesma luminosidade intrínseca na banda estudada. Na prática a relação tem dispersão e exige calibração. O brilho recebido varia com o inverso do quadrado da distância quando a extinção é igual.</p>
+<p>Subtraia os módulos de distância. A magnitude absoluta comum se cancela. Δm é a magnitude aparente da NGC 2916 menos a da referência. ΔA é a diferença de extinção na mesma ordem. O fluxo observado da referência dividido pelo do alvo vale 10<sup>0,4 Δm</sup>. Um megaparsec (Mpc) corresponde a um milhão de parsecs.</p></details>
+<details><summary>O que foi medido e o que foi simulado?</summary>
+<p>Adaptação do exercício de Bruno Cerqueira, Astronomia Extragaláctica, Universidade do Porto, março de 2023. Os valores iniciais são os do enunciado. A galáxia de referência é hipotética. Os desenhos são esquemáticos e só a posição horizontal representa distância. A animação percorre hipóteses de brilho até o valor escolhido. O intervalo da régua se adapta ao cenário.</p>
+<p>O trabalho registrou 59,16 e 58,88 Mpc. A expressão direta, sem arredondar a magnitude absoluta, resulta em 59,13 e 58,86 Mpc. Os centésimos permitem comparar as contas e não indicam precisão observacional. Não houve nova medição da NGC 2916.</p>
+<p>Para aprofundar, consulte <a href="https://openstax.org/books/astronomy-2e/pages/26-4-the-extragalactic-distance-scale">OpenStax sobre a escala extragaláctica</a> e <a href="https://cosmos.phy.tufts.edu/cosmicfrontier/endnotes.html">Tufts sobre magnitudes e extinção</a>.</p></details>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), plot=$('plot'), ctx=plot.getContext('2d');
+const fmt=(v,d=2)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function model(ref,dm,dust){
+  const da=dust ? 0.073 - 0.063 : 0;
+  const ratio=10**((dm-da)/5);
+  return {distance:ref*ratio,ratio,flux:10**(.4*dm),da};
+}
+function spiral(x,y,color){
+  ctx.save();ctx.translate(x,y);ctx.rotate(-.38);ctx.scale(1,.57);
+  const halo=ctx.createRadialGradient(0,0,0,0,0,38);
+  halo.addColorStop(0,'#fff9ed');halo.addColorStop(.12,color+'e6');halo.addColorStop(.5,color+'29');halo.addColorStop(1,color+'00');
+  ctx.fillStyle=halo;ctx.fillRect(-39,-39,78,78);
+  let seed=101;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  for(let i=0;i<950;i++){
+    const r=3+random()*29, a=i%2*Math.PI+Math.log(r)*2.8+(random()+random()-1)*.9;
+    ctx.fillStyle=i%3?color:'#fff7e6';ctx.globalAlpha=.18+random()*.65;
+    ctx.fillRect(Math.cos(a)*r,Math.sin(a)*r,random()*1.6,.9);
+  }
+  ctx.restore();
+}
+function draw(d,ref,scale){
+  const w=plot.clientWidth,h=plot.clientHeight,pixel=Math.min(devicePixelRatio||1,2);
+  if(plot.width!==Math.round(w*pixel)||plot.height!==Math.round(h*pixel)){
+    plot.width=Math.round(w*pixel);plot.height=Math.round(h*pixel);
+  }
+  ctx.setTransform(pixel,0,0,pixel,0,0);ctx.clearRect(0,0,w,h);
+  for(let i=1;i<180;i++){
+    ctx.fillStyle='rgba(185,215,245,'+(.12+i%8*.044)+')';
+    ctx.fillRect((i*137.29*i)%w,(i*16.37)%h,i%3?1:1.8,1);
+  }
+  const x=v=>33+(w-76)*v/scale;
+  const line=(x1,y1,x2,y2,c)=>{ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+  ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillStyle='#b5c9df';
+  const ticks=w<440?4:5;
+  for(let i=0;i<=ticks;i++){
+    const v=scale*i/ticks;
+    line(x(v),24,x(v),h-39,'#22354a');ctx.fillText(fmt(v,v%1?1:0),x(v),h-23);
+  }
+  ctx.fillText('Distância em Mpc',w/2,h-5);
+  function track(value,y,color){
+    line(x(0),y,x(value),y,color);spiral(x(value),y,color);
+    ctx.fillStyle=color;ctx.font='600 13px system-ui';
+    ctx.fillText(fmt(value)+' Mpc',Math.max(49,Math.min(w-49,x(value))),y-29);
+    ctx.beginPath();ctx.arc(x(0),y,3,0,2*Math.PI);ctx.fill();
+  }
+  track(ref,h*.29,'#80e2d3');track(d,h*.65,'#ffd18c');
+}
+let frame=0,paused=false,part=1,current=2.5;
+function render(dm=+$('dm').value,announce=true){
+  current=dm;
+  const ref=+$('ref').value, dust=$('dust').checked;
+  const m=model(ref,dm,dust);
+  const scale=Math.ceil(Math.max(ref,model(ref,+$('dm').value,dust).distance)/20)*20;
+  $('dist').textContent=fmt(m.distance)+' Mpc';$('flux').textContent=fmt(m.flux)+' ×';
+  $('dmVal').textContent=fmt(+$('dm').value)+' mag';$('refVal').textContent=fmt(ref,1)+' Mpc';
+  $('numbers').textContent=fmt(ref,1)+' × 10^(('+fmt(dm)+' − '+fmt(m.da,3)+') / 5) = '+fmt(m.distance)+' Mpc';
+  if(announce)$('conclusion').textContent='A razão entre as distâncias é '+fmt(m.ratio,3)+'. '+(dust?'A correção desconta 0,010 mag da diferença observada.':'Com a mesma extinção, a razão das distâncias é a raiz quadrada da razão dos fluxos.');
+  draw(m.distance,ref,scale);
+}
+function stop(){
+  cancelAnimationFrame(frame);frame=0;paused=false;part=1;$('play').textContent='Animar comparação';
+}
+function update(){stop();render()}
+for(const id of ['dm','ref','dust'])$(id).oninput=update;
+$('reset').onclick=()=>{$('dm').value=2.5;$('ref').value=18.7;$('dust').checked=false;update()};
+$('play').onclick=()=>{
+  if(frame){cancelAnimationFrame(frame);frame=0;paused=true;$('play').textContent='Continuar';render(current);return}
+  if(!paused)part=0;
+  const start=performance.now()-part*5800;
+  $('play').textContent='Pausar';$('conclusion').textContent='Variando Δm de zero até a diferença de magnitude selecionada.';
+  const step=now=>{
+    part=Math.max(0,Math.min(1,(now-start)/5800));
+    if(part>=1){update();return}
+    render(+$('dm').value*part,false);frame=requestAnimationFrame(step);
+  };
+  frame=requestAnimationFrame(step);
+};
+new ResizeObserver(()=>render(current,!frame)).observe(plot);
+render();
+</script>
+</html>
