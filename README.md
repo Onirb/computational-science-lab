@@ -4,6 +4,8 @@
 
 Este laboratório reúne experimentos que permitem mudar uma variável, observar o efeito e conferir a conta. A ideia nasceu de exercícios do meu mestrado em Astrofísica e das aulas particulares de Cálculo II.
 
+> **English summary:** Interactive, reproducible computational experiments in astrophysics, calculus, data science, and civil engineering built in pure HTML/JS and Python with automated `node --test` verification.
+
 ## Experimentos disponíveis
 
 ### A03 · O planeta invisível
@@ -20,7 +22,7 @@ A animação funciona sem arquivos externos. As curvas usam parâmetros ajustado
 
 Se uma galáxia parece dez vezes mais brilhante que outra, a distância também muda por um fator de dez? Varie a diferença de magnitude e a extinção pela poeira para descobrir.
 
-[![Prévia do experimento de distância da NGC 2916](docs/a01/preview.png)](docs/a01/README.md)
+[![Prévia do experimento de distância da NGC 2916](docs/a01/preview.png)](https://onirb.github.io/computational-science-lab/)
 
 [Executar A01 no navegador](https://onirb.github.io/computational-science-lab/) · **[Guia do A01 e equações](docs/a01/README.md)** · [Código da demonstração](index.html) · [Testes](teste.mjs)
 
