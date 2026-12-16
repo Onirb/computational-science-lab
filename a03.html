@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A03 · O planeta invisível</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#08121e;color:#f8f5ee;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1150px;margin:auto;padding:20px clamp(14px,4vw,44px)}nav,.row,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+nav{border-bottom:1px solid #293d51;padding-bottom:15px}a,.mint{color:#85e1cb}small,.muted,p{color:#b4c9db}h1{font:normal clamp(31px,4vw,46px) Georgia;margin:20px 0 4px}p{margin:4px 0 16px}button,select,::file-selector-button{padding:10px 13px;border-radius:9px;border:1px solid #476279;background:#132536;color:inherit;font:inherit;cursor:pointer}button:hover{border-color:#85e1cb}#play{background:#85e1cb;color:#061925;font-weight:650;min-width:100px}input{accent-color:#85e1cb;max-width:100%;min-width:0}
+.stats,.grid,.knobs{display:grid;gap:12px}.stats{grid-template-columns:repeat(4,1fr);margin:18px 0}.stats span{display:block;color:#b4c9db;font-size:13px}.stats b{font-size:clamp(18px,2.3vw,25px);font-weight:500}
+.grid{grid-template-columns:33% 1fr}.panel{background:#0e1d2e;border:1px solid #2c4054;border-radius:14px;padding:15px;min-width:0}
+h2{font-size:15px;font-weight:600;margin:0}canvas{display:block;width:100%;height:276px}#chart{height:310px;cursor:crosshair;touch-action:pan-y}
+#clock{flex:1 1 170px}.bar{margin:14px 0}output,.stats,#eq{font-variant-numeric:tabular-nums}#clockText{min-width:103px}
+.knobs{grid-template-columns:repeat(3,1fr)}label input[type=range]{width:100%;margin:10px 0}#eq{font:18px/1.6 Georgia;color:#ffcf88;margin:12px 0}
+details{border-top:1px solid #304559;margin:16px 0;padding:12px 0}summary{cursor:pointer;color:#85e1cb}details p{max-width:85ch;margin-top:12px}.gold{color:#ffcf88}#status{font-size:14px}#files{max-width:100%}
+@media(max-width:730px){.grid,.knobs{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#sky{height:185px}.panel{padding:11px}#chart{height:270px}#clock{order:4;flex-basis:100%}}
+</style>
+<main>
+<nav><b>Computational Science Lab</b><a href="index.html">A01 · Distâncias</a></nav>
+<h1>O planeta invisível</h1>
+<p>Como o movimento de uma estrela revela a presença de um companheiro?</p>
+<div class="row"><select id="system" aria-label="Sistema"><option value="0">Estrela 1 · órbita circular</option><option value="1">Estrela 2 · órbita elíptica</option></select>
+<div id="status" role="status"></div><select id="mode" aria-label="Eixo horizontal"><option value="time">Tempo observado</option><option value="phase">Uma órbita · fase</option></select></div>
+<div class="stats"><div><span>Período</span><b id="period"></b></div><div><span>Semiamplitude K</span><b id="amp"></b></div><div><span>Excentricidade</span><b id="ecc"></b></div><div><span id="rlabel">RMS dos resíduos</span><b id="rms" class="gold"></b></div></div>
+<div class="grid">
+<div class="panel"><h2>Órbita da estrela · ampliada</h2><canvas id="sky" aria-label="Órbita vista de cima. A cruz marca o centro de massa e a seta indica a velocidade na linha de visada."></canvas><div class="row"><small>+ Centro de massa</small><small>↓ Observador</small></div><div id="vel" class="mint"></div></div>
+<div class="panel"><div class="row"><h2>Velocidade radial relativa · m/s</h2><small id="legend"></small></div><canvas id="chart" aria-label="Curva de velocidade radial e, com observações carregadas, pontos com barras de erro e resíduos."></canvas><small id="point">Selecione um instante no gráfico ou use a barra de tempo.</small></div>
+</div>
+<div class="bar"><button id="play">Animar</button><output id="clockText"></output><input type="range" min="0" max="10000" value="0" id="clock" aria-label="Tempo"><select id="speed" aria-label="Velocidade"><option value="0.5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div class="panel"><div class="row"><h2>Teste outra órbita</h2><button id="reset">Restaurar ajuste</button></div>
+<div class="knobs">
+<label>Período relativo · <output id="pv"></output><input id="p" type="range" min="80" max="120" step=".1" value="100"></label>
+<label>Excentricidade · <output id="ev"></output><input id="e" type="range" min="0" max=".9" step=".001"></label>
+<label>Giro da órbita · <output id="wv"></output><input id="w" type="range" min="-180" max="180" value="0"></label>
+</div><div id="eq"></div><small id="angles"></small></div>
+<details open><summary>Dados do mestrado · 2021</summary><p id="help"></p>
+<label>Carregar arquivo original .dat <input type="file" id="files" accept=".dat"></label><div role="status" id="message"></div>
+<p>Arquivos processados neste navegador. Não há envio de dados. A estrela é representada no plano orbital com escala espacial normalizada. A seta mostra a componente radial, positiva no afastamento. O planeta não aparece no desenho.</p></details>
+<details><summary>Como ler o ajuste e suas limitações</summary>
+<p>O relógio começa na primeira medida. O modo fase sobrepõe os ciclos pelo período escolhido, com zero na primeira data. A curva mostra a velocidade menos γ, a velocidade sistêmica ajustada. O ponto indica a previsão. Os resíduos são observação menos previsão. As barras mostram os erros informados.</p>
+<p>Os parâmetros foram estimados por mínimos quadrados ponderados pelos erros. O RMS exibido é a raiz da média dos resíduos ao quadrado, sem pesos. Os controles alteram apenas os parâmetros indicados, mantendo γ e a época de referência. Restaurar recupera o ajuste original. No caso circular, a orientação representa uma escolha de fase.</p>
+<p>O sinal periódico é compatível com movimento orbital. Este exercício de um companheiro não exclui atividade estelar ou efeitos instrumentais. As casas decimais servem à reprodução numérica.</p></details>
+</main>
+<script src="models.js"></script><script src="orbit.js"></script>
+<!-- local -->
+<script src="app.js"></script></html>

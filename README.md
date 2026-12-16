@@ -4,7 +4,17 @@
 
 Este laboratório reúne experimentos que permitem mudar uma variável, observar o efeito e conferir a conta. A ideia nasceu de exercícios do meu mestrado em Astrofísica e das aulas particulares de Cálculo II.
 
-## Experimento disponível
+## Experimentos disponíveis
+
+### A03 · O planeta invisível
+
+Como o movimento de uma estrela revela um companheiro que não vemos? Compare duas estrelas, altere o período e a excentricidade e acompanhe a velocidade radial ao longo da órbita.
+
+[![Órbita estelar e curva de velocidade radial](docs/a03/preview.png)](https://onirb.github.io/computational-science-lab/a03.html)
+
+**[Executar A03 no navegador](https://onirb.github.io/computational-science-lab/a03.html)** · [Guia interativo](docs/a03/README.md) · [Método e resultados](METODO.md)
+
+A animação funciona sem arquivos externos. As curvas usam parâmetros ajustados a duas séries do mestrado. As medições originais ficam fora do repositório.
 
 ### A01 · A que distância está a NGC 2916?
 
@@ -12,9 +22,9 @@ Se uma galáxia parece dez vezes mais brilhante que outra, a distância também 
 
 [![Prévia do experimento de distância da NGC 2916](docs/a01/preview.png)](docs/a01/README.md)
 
-**[Guia do A01 e equações](docs/a01/README.md)** · [Código da demonstração](index.html) · [Testes](teste.mjs)
+[Executar A01 no navegador](https://onirb.github.io/computational-science-lab/) · **[Guia do A01 e equações](docs/a01/README.md)** · [Código da demonstração](index.html) · [Testes](teste.mjs)
 
-Para executar, baixe o repositório em **Code → Download ZIP**, extraia os arquivos e abra `index.html` no navegador. Não há dependências para a animação. Para verificar os cálculos, use `node --test teste.mjs` na raiz com Node.js 20 ou superior.
+Para executar offline, baixe o repositório em **Code → Download ZIP**, extraia os arquivos e abra `index.html` no navegador. Não há dependências para a animação. Para verificar os cálculos, use `node --test teste.mjs science.test.mjs` na raiz com Node.js 20 ou superior.
 
 ## O que você vai encontrar
 
