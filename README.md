@@ -8,6 +8,12 @@ Este laboratório reúne experimentos que permitem mudar uma variável, observar
 
 ## Experimentos disponíveis
 
+### Galaxy Zoo · O aumento de dados melhora a classificação?
+
+Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
+
+**[Explorar resultados](https://onirb.github.io/computational-science-lab/galaxy.html)** · [Método e reprodução](docs/galaxy/README.md) · [Código](galaxy.py)
+
 ### A03 · O planeta invisível
 
 Como o movimento de uma estrela revela um companheiro que não vemos? Compare duas estrelas, altere o período e a excentricidade e acompanhe a velocidade radial ao longo da órbita.
