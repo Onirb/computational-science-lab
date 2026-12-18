@@ -11,3 +11,7 @@ local.html
 galaxy-local.html
 .venv/
 __pycache__/
+examples.js
+report.json
+*.npz
+*.npy

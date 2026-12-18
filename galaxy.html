@@ -1,0 +1,28 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galaxy Zoo · Comparação de CNNs</title>
+<style>
+*{box-sizing:border-box}body{max-width:1000px;margin:auto;padding:4vw;background:#081520;color:#edf6ff;font:16px/1.55 system-ui}h1{font:normal clamp(32px,5vw,54px) Georgia;margin:24px 0 8px}p,small{color:#bad1df}b,a{color:#87e2cd}nav,section{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}select{background:#163046;color:white;font:inherit;padding:9px;border-radius:8px;max-width:100%}article{flex:1 1 300px;background:#102437;padding:18px;border-radius:14px;min-width:0}h2{font-size:18px;margin-top:0}table{width:100%;font-size:14px;text-align:center}td{padding:7px 3px;border-radius:5px}th:first-child{text-align:left}ol{padding:0;list-style:none}li{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}i{height:10px;background:#62839e;border-radius:3px}strong{color:#ffc57c}label{display:block;margin-bottom:12px}li span{width:24px}li div{flex:1}i{display:block}footer{margin-top:24px}
+</style>
+<nav><a href="index.html">← Computational Science Lab</a><a href="a03.html">A03 · Velocidade radial</a></nav>
+<h1>Como uma CNN vê uma galáxia?</h1>
+<p>Quatro mil galáxias, quatro classes e dez épocas por configuração. Compare a evolução do F1 macro e descubra quais morfologias as redes confundem.</p>
+<section><article><h2>Validação · 600 imagens</h2>
+<label>Configuração <select id="trial"><option>A · Referência</option><option selected>B · Com aumento</option><option>C · Filtro 3 com aumento</option><option>D · Filtro 3 sem aumento</option></select></label>
+<small>Época e F1 macro · escala de 0 a 1</small><ol id="bars"></ol><b id="best"></b></article>
+<article><h2>Teste · 600 outras imagens</h2>
+<label>Rede <select id="model"><option>A · Referência</option><option selected>B · Selecionada</option></select></label>
+<small>Linhas representam os votos e colunas a previsão. Cada linha soma 150 imagens.</small><table id="matrix"></table><p id="score"></p><b id="errors"></b></article></section>
+<footer><strong>B venceu na validação.</strong> No teste, A acertou 502 e B acertou 501 imagens. Uma única execução por configuração não estabelece superioridade. Os cortes de votos favorecem casos de alto consenso. <a href="https://github.com/Onirb/computational-science-lab/blob/main/docs/galaxy/README.md">Consultar método e limites</a>.</footer>
+<script src="results.js"></script><script>
+const $=id=>document.getElementById(id),fmt=n=>n.toFixed(4).replace('.',','),trials=window.results.trials
+function draw(){
+ const t=trials[$('trial').selectedIndex],s=trials[$('model').selectedIndex].test
+ $('bars').innerHTML=t.validation.map((f,i)=>'<li><span>'+(i+1)+'</span><div><i style="width:'+100*f+'%;'+(i+1===t.best_epoch?'background:#87e2cd':'')+'"></i></div>'+fmt(f)+'</li>').join('')
+ $('best').textContent='Melhor F1 de '+fmt(t.best)+' na época '+t.best_epoch
+ const labels=['Redonda','Interm.','Perfil','Espiral']
+ $('matrix').innerHTML='<tr><th></th>'+labels.map(l=>'<th>'+l[0]+'</th>').join('')+'</tr>'+s.matrix.map((row,i)=>'<tr><th>'+labels[i]+'</th>'+row.map((v,j)=>'<td style="background:rgba('+(i===j?'33,123,110':'168,79,47')+','+Math.min(.95,.06+v/(i===j?160:45))+')">'+v+'</td>').join('')+'</tr>').join('')
+ $('score').textContent='F1 macro de '+fmt(s.macro)+' · '+Math.round(600*s.accuracy)+' acertos'
+ $('errors').textContent='Das 150 lisas redondas, '+s.matrix[0][1]+' foram classificadas como intermediárias.'
+}
+$('model').onchange=$('trial').onchange=draw;draw()
+</script></html>
