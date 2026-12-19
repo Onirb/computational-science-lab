@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C01 · Integral líquida vs. área geométrica · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Por que a integral pode ser zero se há área sombreada?</h1>
+<p>Acompanhe a acumulação de f(x) ao longo do intervalo [a, b], separe regiões positivas e negativas, inverta os limites e compare quatro regras de integração numérica com o valor analítico.</p>
+
+<div class="stats">
+  <div><span>Integral líquida (analítica)</span><b id="statNet" class="gold"></b></div>
+  <div><span>Área geométrica (∫|f| dx)</span><b id="statGeo" class="mint"></b></div>
+  <div><span>Parcelas + / −</span><b id="statParts"></b></div>
+  <div><span id="statMethodLabel">Método selecionado</span><b id="statMethod"></b></div>
+</div>
+
+<div class="grid grid-135">
+  <section class="panel" aria-label="Curva e aproximação numérica">
+    <div class="row">
+      <h2>Curva f(x) e subintervalos</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ f(x) &gt; 0</span>
+        <span class="coral">■ f(x) &lt; 0</span>
+        <span class="gold">━ Regra</span>
+      </div>
+    </div>
+    <canvas id="curveCanvas" role="img" aria-label="Gráfico de f(x) com áreas sombreadas por sinal e sobreposição da regra numérica selecionada."></canvas>
+    <small id="curveCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Acumulação ao longo de x">
+    <div class="row">
+      <h2>Acumulação de a até x</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ Integral líquida</span>
+        <span class="mint">━ Área geométrica</span>
+      </div>
+    </div>
+    <canvas id="accumCanvas" role="img" aria-label="Curvas acumuladas da integral líquida e da área geométrica conforme x avança de a até b."></canvas>
+    <small id="accumCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar acumulação</button>
+  <output id="cursorOut"></output>
+  <input type="range" id="progress" min="0" max="1000" value="1000" aria-label="Progresso da acumulação">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<section class="panel" aria-label="Parâmetros da integração">
+  <div class="row">
+    <h2>Parâmetros e limites</h2>
+    <span id="invertedBadge" class="badge" hidden>Limites invertidos (a &gt; b): Δx &lt; 0 inverte o sinal da integral líquida</span>
+  </div>
+
+  <div class="controls">
+    <label class="field">Função predefinida
+      <select id="fnSelect">
+        <option value="cubic">f(x) = x³ − 2x · padrão [−2, 2]</option>
+        <option value="square">f(x) = x² · controle [0, 2]</option>
+        <option value="sine">f(x) = sen(x) · [−π, π]</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>Limites a e b</span>
+      <div class="inline">
+        <input type="number" id="inputA" step="0.1" value="-2" aria-label="Limite inferior a">
+        <input type="number" id="inputB" step="0.1" value="2" aria-label="Limite superior b">
+        <button type="button" id="swapBtn" title="Inverter limites a e b">a ↔ b</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inputN">Subintervalos n = <output id="nOut">6</output></label>
+      <div class="inline">
+        <input type="range" id="rangeN" min="1" max="60" step="1" value="6" aria-label="Deslizador de subintervalos n">
+        <input type="number" id="inputN" min="1" max="1000" step="1" value="6" aria-label="Número de subintervalos n">
+      </div>
+    </div>
+
+    <label class="field">Regra no gráfico
+      <select id="methodSelect">
+        <option value="midpoint">Retângulos (ponto médio)</option>
+        <option value="trapezoid">Trapézio composta</option>
+        <option value="simpson13" selected>Simpson 1/3 composta (n par)</option>
+        <option value="simpson38">Simpson 3/8 composta (n múltiplo de 3)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <label class="inline" style="font-size:14px;cursor:pointer">
+      <input type="checkbox" id="showOverlay" checked> Mostrar aproximação numérica sobre a curva
+    </label>
+    <small id="analyticalNote"></small>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Comparação dos métodos numéricos">
+  <div class="row">
+    <h2>Comparação com o valor analítico</h2>
+    <small id="tableSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Método</th>
+          <th>Restrição em n</th>
+          <th>Aproximação</th>
+          <th>Erro absoluto</th>
+          <th>Estado</th>
+        </tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Por que a integral líquida pode ser zero com área sombreada?</summary>
+  <p>A integral definida ∫<sub>a</sub><sup>b</sup> f(x) dx soma áreas com sinal: regiões onde f(x) &gt; 0 contribuem positivamente (quando a &lt; b) e regiões onde f(x) &lt; 0 contribuem negativamente. Para f(x) = x³ − 2x em [−2, 2], as raízes são −√2, 0 e √2, dividindo o intervalo em quatro trechos de áreas 1, 1, 1 e 1 com sinais alternados (−1 + 1 − 1 + 1 = 0). A área geométrica total ∫|f(x)| dx é 4.</p>
+  <p>Ao inverter os limites de integração (trocar a por b), o passo h = (b − a)/n muda de sinal e toda a integral líquida muda de sinal: ∫<sub>b</sub><sup>a</sup> f(x) dx = −∫<sub>a</sub><sup>b</sup> f(x) dx, enquanto a área geométrica permanece positiva.</p>
+</details>
+
+<details>
+  <summary>Retângulos, trapézios, Simpson 1/3 e Simpson 3/8</summary>
+  <p>A regra dos retângulos pelo ponto médio e a regra do trapézio composta aceitam qualquer inteiro n ≥ 1. A regra de Simpson 1/3 composta ajusta parábolas em pares de subintervalos e exige n par (n ≥ 2). A regra de Simpson 3/8 composta ajusta cúbicas em trios de subintervalos e exige n múltiplo de 3 (n ≥ 3). Para f(x) = x² em [0, 2], tanto Simpson 1/3 quanto Simpson 3/8 reproduzem o valor analítico 8/3 dentro da precisão de ponto flutuante.</p>
+  <p>Referência didática: <a href="https://openstax.org/books/calculus-volume-2/pages/3-6-numerical-integration">OpenStax Calculus Volume 2, seção 3.6 (Integração Numérica)</a>.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>As funções predefinidas (<code>x³ − 2x</code>, <code>x²</code> e <code>sen(x)</code>) são modelos analíticos fechados com raízes conhecidas, permitindo separar exatamente a integral líquida da área geométrica. Para conferir o cálculo, escolha x² no intervalo de 0 a 1. A integral vale 1/3. Compare as aproximações ao aumentar o número de subintervalos.</p>
+  <p>O cálculo supõe integrando contínuo e subintervalos uniformes, não cobrindo singularidades nem passo adaptativo. A restrição a funções predefinidas evita execução de expressões arbitrárias no navegador.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c01.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const curveCanvas = $("curveCanvas");
+const accumCanvas = $("accumCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 6) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let animFrame = 0;
+let animPaused = false;
+let progress = 1; // 0..1
+
+function getInputs() {
+  const fnId = $("fnSelect").value;
+  const a = Number($("inputA").value);
+  const b = Number($("inputB").value);
+  const nRaw = $("inputN").value.trim();
+  const n = nRaw === "" ? NaN : Number(nRaw);
+  const method = $("methodSelect").value;
+  return { fnId, a, b, n, method };
+}
+
+function lagrangeEval(pts, x) {
+  let y = 0;
+  for (let i = 0; i < pts.length; i++) {
+    let li = 1;
+    for (let j = 0; j < pts.length; j++) {
+      if (i !== j) li *= (x - pts[j].x) / (pts[i].x - pts[j].x);
+    }
+    y += pts[i].y * li;
+  }
+  return y;
+}
+
+function drawCurvePlot(fn, a, b, n, method, activeResult, t) {
+  const { ctx, w, h } = sizeCanvas(curveCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
+  const span = Math.max(hi - lo, 1e-6);
+
+  // Sample curve for y-bounds
+  const samples = 240;
+  let yMin = 0;
+  let yMax = 0;
+  for (let i = 0; i <= samples; i++) {
+    const x = lo + (span * i) / samples;
+    const y = fn.eval(x);
+    if (y < yMin) yMin = y;
+    if (y > yMax) yMax = y;
+  }
+  const yPad = Math.max((yMax - yMin) * 0.14, 0.5);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (x) => pad.l + ((x - lo) / span) * (w - pad.l - pad.r);
+  const Y = (y) => h - pad.b - ((y - yMin) / (yMax - yMin)) * (h - pad.t - pad.b);
+  const y0 = Y(0);
+
+  // Grid & axes
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, y0);
+  ctx.lineTo(w - pad.r, y0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const xv = lo + (span * i) / 4;
+    const xp = X(xv);
+    ctx.strokeStyle = "#1a2a3b";
+    ctx.beginPath();
+    ctx.moveTo(xp, pad.t);
+    ctx.lineTo(xp, h - pad.b);
+    ctx.stroke();
+    ctx.fillText(xv.toFixed(2).replace(".", ","), xp, h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(yMax.toFixed(1).replace(".", ","), pad.l - 6, pad.t + 8);
+  ctx.fillText("0", pad.l - 6, y0 + 4);
+  ctx.fillText(yMin.toFixed(1).replace(".", ","), pad.l - 6, h - pad.b);
+
+  // Shaded signed regions up to cursor xc = a + t*(b - a)
+  const xc = a + t * (b - a);
+  const fillLo = Math.min(a, xc);
+  const fillHi = Math.max(a, xc);
+  const fillSteps = 180;
+  if (fillHi > fillLo) {
+    for (let i = 0; i < fillSteps; i++) {
+      const x1 = fillLo + ((fillHi - fillLo) * i) / fillSteps;
+      const x2 = fillLo + ((fillHi - fillLo) * (i + 1)) / fillSteps;
+      const ym = fn.eval(0.5 * (x1 + x2));
+      ctx.fillStyle = ym >= 0 ? "rgba(128, 226, 211, 0.30)" : "rgba(255, 158, 125, 0.30)";
+      ctx.beginPath();
+      ctx.moveTo(X(x1), y0);
+      ctx.lineTo(X(x1), Y(fn.eval(x1)));
+      ctx.lineTo(X(x2), Y(fn.eval(x2)));
+      ctx.lineTo(X(x2), y0);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Numerical method overlay
+  if ($("showOverlay").checked && activeResult && activeResult.ok) {
+    const hStep = (b - a) / n;
+    ctx.strokeStyle = "#ffd18c";
+    ctx.fillStyle = "rgba(255, 209, 140, 0.14)";
+    ctx.lineWidth = 1.5;
+
+    if (method === "midpoint") {
+      for (let i = 0; i < n; i++) {
+        const x1 = a + i * hStep;
+        const x2 = a + (i + 1) * hStep;
+        const ym = fn.eval(0.5 * (x1 + x2));
+        const rx = Math.min(X(x1), X(x2));
+        const rw = Math.abs(X(x2) - X(x1));
+        const ry = Math.min(y0, Y(ym));
+        const rh = Math.abs(Y(ym) - y0);
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeRect(rx, ry, rw, rh);
+      }
+    } else if (method === "trapezoid") {
+      const nodes = activeResult.nodes;
+      for (let i = 0; i < n; i++) {
+        ctx.beginPath();
+        ctx.moveTo(X(nodes[i].x), y0);
+        ctx.lineTo(X(nodes[i].x), Y(nodes[i].y));
+        ctx.lineTo(X(nodes[i + 1].x), Y(nodes[i + 1].y));
+        ctx.lineTo(X(nodes[i + 1].x), y0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (method === "simpson13" || method === "simpson38") {
+      const group = method === "simpson13" ? 2 : 3;
+      const nodes = activeResult.nodes;
+      for (let i = 0; i < n; i += group) {
+        const pts = nodes.slice(i, i + group + 1);
+        const xStart = pts[0].x;
+        const xEnd = pts[pts.length - 1].x;
+        ctx.beginPath();
+        ctx.moveTo(X(xStart), y0);
+        const sub = 24;
+        for (let k = 0; k <= sub; k++) {
+          const xk = xStart + ((xEnd - xStart) * k) / sub;
+          ctx.lineTo(X(xk), Y(lagrangeEval(pts, xk)));
+        }
+        ctx.lineTo(X(xEnd), y0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffd18c";
+      for (const pt of nodes) {
+        ctx.beginPath();
+        ctx.arc(X(pt.x), Y(pt.y), 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Exact f(x) curve
+  ctx.strokeStyle = "#f6f4ec";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= samples; i++) {
+    const x = lo + (span * i) / samples;
+    const px = X(x);
+    const py = Y(fn.eval(x));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Cursor line
+  ctx.strokeStyle = "#ffd18c";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(X(xc), pad.t);
+  ctx.lineTo(X(xc), h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawAccumPlot(fnId, a, b, t) {
+  const { ctx, w, h } = sizeCanvas(accumCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const steps = 160;
+  const pts = [];
+  let yMin = 0;
+  let yMax = 0;
+
+  for (let i = 0; i <= steps; i++) {
+    const s = i / steps;
+    const x = a + s * (b - a);
+    const res = C01.analyticalIntegral(fnId, a, x);
+    pts.push({ s, x, net: res.net, geo: res.geometric });
+    yMin = Math.min(yMin, res.net, res.geometric);
+    yMax = Math.max(yMax, res.net, res.geometric);
+  }
+  const yPad = Math.max((yMax - yMin) * 0.14, 0.5);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (s) => pad.l + s * (w - pad.l - pad.r);
+  const Y = (y) => h - pad.b - ((y - yMin) / (yMax - yMin)) * (h - pad.t - pad.b);
+  const y0 = Y(0);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, y0);
+  ctx.lineTo(w - pad.r, y0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const s = i / 4;
+    const xv = a + s * (b - a);
+    ctx.fillText(xv.toFixed(2).replace(".", ","), X(s), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(yMax.toFixed(1).replace(".", ","), pad.l - 6, pad.t + 8);
+  ctx.fillText("0", pad.l - 6, y0 + 4);
+  ctx.fillText(yMin.toFixed(1).replace(".", ","), pad.l - 6, h - pad.b);
+
+  const maxIdx = Math.max(1, Math.round(t * steps));
+  // Geometric area curve (mint)
+  ctx.strokeStyle = "#80e2d3";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i <= maxIdx; i++) {
+    const px = X(pts[i].s);
+    const py = Y(pts[i].geo);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Net integral curve (gold)
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  for (let i = 0; i <= maxIdx; i++) {
+    const px = X(pts[i].s);
+    const py = Y(pts[i].net);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  const last = pts[maxIdx];
+  $("accumCaption").textContent =
+    `Em x = ${fmt(last.x, 2)}: integral acumulada = ${fmt(last.net, 4)} · área geométrica acumulada = ${fmt(last.geo, 4)}`;
+}
+
+function render() {
+  const { fnId, a, b, n, method } = getInputs();
+  $("nOut").textContent = Number.isInteger(n) ? String(n) : "inválido";
+
+  let comparison;
+  try {
+    comparison = C01.compareMethods(fnId, a, b, n);
+  } catch (err) {
+    showError(err.message);
+    $("statNet").textContent = "—";
+    $("statGeo").textContent = "—";
+    $("statParts").textContent = "—";
+    $("statMethod").textContent = "Inválido";
+    $("compareBody").innerHTML = "";
+    return;
+  }
+
+  const { analytical, results } = comparison;
+  const active = results.find((r) => r.id === method);
+  const fn = C01.FUNCTIONS[fnId];
+
+  if (active && !active.ok) {
+    showError(active.error);
+  } else {
+    showError("");
+  }
+
+  $("invertedBadge").hidden = !analytical.inverted;
+  $("statNet").textContent = fmt(analytical.net, 6);
+  $("statGeo").textContent = fmt(analytical.geometric, 6);
+  $("statParts").textContent = `+${fmt(analytical.positive, 3)} / −${fmt(analytical.negative, 3)}`;
+  $("statMethodLabel").textContent = active ? active.name : "Método selecionado";
+  $("statMethod").textContent = active && active.ok ? `${fmt(active.value, 6)} (erro ${active.absError.toExponential(2)})` : "Erro em n";
+
+  const xc = a + progress * (b - a);
+  $("cursorOut").textContent = `x = ${fmt(xc, 2)}`;
+  $("curveCaption").textContent = `${fn.label} em [${fmt(a, 2)}, ${fmt(b, 2)}] com n = ${n} (h = ${fmt((b - a) / n, 4)})`;
+  $("analyticalNote").textContent = `Valor analítico: ${fmt(analytical.net, 6)}`;
+  $("tableSummary").textContent = `Referência analítica: ${fmt(analytical.net, 6)}`;
+
+  $("compareBody").innerHTML = results
+    .map((r) => {
+      const cls = r.id === method ? ' class="active"' : "";
+      if (r.ok) {
+        return `<tr${cls}><td>${r.name}</td><td>${r.rule}</td><td class="num">${fmt(r.value, 6)}</td><td class="num">${r.absError.toExponential(3)}</td><td class="mint">OK</td></tr>`;
+      }
+      return `<tr${cls}><td>${r.name}</td><td>${r.rule}</td><td class="num">—</td><td class="num">—</td><td class="errText">${r.error}</td></tr>`;
+    })
+    .join("");
+
+  drawCurvePlot(fn, a, b, n, method, active, progress);
+  drawAccumPlot(fnId, a, b, progress);
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar acumulação";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  if (!animPaused || progress >= 1) progress = 0;
+  const duration = 5200;
+  const start = performance.now() - progress * duration;
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    progress = Math.min(1, Math.max(0, (now - start) / duration));
+    $("progress").value = Math.round(progress * 1000);
+    render();
+    if (progress >= 1) {
+      stopAnim();
+      return;
+    }
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("progress").oninput = () => {
+  stopAnim();
+  progress = Number($("progress").value) / 1000;
+  render();
+};
+
+$("fnSelect").onchange = () => {
+  stopAnim();
+  const fn = C01.FUNCTIONS[$("fnSelect").value];
+  $("inputA").value = fn.defaultA;
+  $("inputB").value = fn.defaultB;
+  progress = 1;
+  $("progress").value = 1000;
+  render();
+};
+
+$("swapBtn").onclick = () => {
+  stopAnim();
+  const aVal = $("inputA").value;
+  $("inputA").value = $("inputB").value;
+  $("inputB").value = aVal;
+  render();
+};
+
+$("rangeN").oninput = () => {
+  $("inputN").value = $("rangeN").value;
+  render();
+};
+
+$("inputN").oninput = () => {
+  const v = Number($("inputN").value);
+  if (Number.isInteger(v) && v >= 1 && v <= 60) $("rangeN").value = String(v);
+  render();
+};
+
+for (const id of ["inputA", "inputB", "methodSelect", "showOverlay"]) {
+  $(id).oninput = render;
+}
+
+$("reset").onclick = () => {
+  stopAnim();
+  $("fnSelect").value = "cubic";
+  $("inputA").value = "-2";
+  $("inputB").value = "2";
+  $("inputN").value = "6";
+  $("rangeN").value = "6";
+  $("methodSelect").value = "simpson13";
+  $("showOverlay").checked = true;
+  progress = 1;
+  $("progress").value = 1000;
+  render();
+};
+
+new ResizeObserver(render).observe(curveCanvas);
+render();
+</script>
+</html>

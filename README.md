@@ -8,6 +8,12 @@ Este laboratório reúne experimentos que permitem mudar uma variável, observar
 
 ## Experimentos disponíveis
 
+### C01 · Integral líquida e área geométrica
+
+Explore o cancelamento de áreas em x³ − 2x de −2 a 2. Inverta os limites e compare quatro métodos numéricos com a integral exata.
+
+**[Executar C01 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c01.html)** · [Código](experiments/c/c01.js) · [Testes](tests/c01.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
