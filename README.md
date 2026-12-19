@@ -14,6 +14,12 @@ Explore o cancelamento de áreas em x³ − 2x de −2 a 2. Inverta os limites e
 
 **[Executar C01 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c01.html)** · [Código](experiments/c/c01.js) · [Testes](tests/c01.test.mjs)
 
+### C02 · Gradiente descendente e escala
+
+Ajuste uma reta por gradiente descendente. Mantenha o passo em 0,04 e altere a escala de 1× para 3× para investigar a divergência.
+
+**[Executar C02 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c02.html)** · [Código](experiments/c/c02.js) · [Testes](tests/c02.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
