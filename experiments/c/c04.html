@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C04 · Newton na equação de Kepler · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="c03.html">← C03</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Quando Newton parece ter convergido cedo demais?</h1>
+<p>Resolva a equação de Kepler f(E) = E − e sen(E) − M = 0 desenhando a tangente a cada passo. Compare o teste de parada do exercício orbital de 2021 (que sobrescrevia E<sub>0</sub> antes de comparar) com Newton corrigido e com a referência por bisseção.</p>
+
+<div class="stats">
+  <div><span>Histórico 2021 (iter. 1)</span><b id="statBuggy" class="coral"></b></div>
+  <div><span>Newton corrigido</span><b id="statNewton" class="mint"></b></div>
+  <div><span>Referência (bisseção)</span><b id="statRef" class="gold"></b></div>
+  <div><span>Erro oculto |E<sub>hist</sub> − E<sub>ref</sub>|</span><b id="statHidden" class="coral"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Curva de Kepler e tangente de Newton">
+    <div class="row">
+      <h2>Curva f(E) = E − e sen(E) − M e tangentes</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ Tangente</span>
+        <span class="coral">✕ Parada 2021</span>
+        <span class="mint">● Raiz</span>
+      </div>
+    </div>
+    <canvas id="tangentCanvas" role="img" aria-label="Curva E - e sen(E) - M com as tangentes do método de Newton e marcação do ponto de parada precoce."></canvas>
+    <small id="tangentCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Evolução da mudança e do resíduo">
+    <div class="row">
+      <h2>|ΔE| vs. resíduo |f(E)| por iteração</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ |ΔE|</span>
+        <span class="mint">━ |f(E)|</span>
+      </div>
+    </div>
+    <canvas id="convCanvas" role="img" aria-label="Gráfico em escala logarítmica da variação entre iterações e do resíduo da equação de Kepler."></canvas>
+    <small id="convCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar iterações</button>
+  <output id="stepOut"></output>
+  <input type="range" id="stepSlider" min="0" max="6" value="6" aria-label="Iteração exibida">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<section class="panel" aria-label="Parâmetros da equação de Kepler">
+  <div class="row">
+    <h2>Excentricidade, anomalia média e critério de parada</h2>
+    <span id="bugBadge" class="badge"></span>
+  </div>
+
+  <div class="controls controls-5">
+    <div class="field">
+      <label for="inputE">Excentricidade e = <output id="eOut">0,90</output></label>
+      <div class="inline">
+        <input type="range" id="rangeE" min="0" max="0.95" step="0.01" value="0.9" aria-label="Deslizador de excentricidade e">
+        <input type="number" id="inputE" min="0" max="0.99" step="0.01" value="0.9" aria-label="Excentricidade e">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inputM">Anomalia média M = <output id="mOut">0,10</output></label>
+      <div class="inline">
+        <input type="range" id="rangeM" min="0" max="6.28" step="0.02" value="0.1" aria-label="Deslizador de anomalia média M">
+        <input type="number" id="inputM" min="-10" max="10" step="0.05" value="0.1" aria-label="Anomalia média M">
+      </div>
+    </div>
+
+    <label class="field">Chute inicial E₀
+      <select id="guessSelect">
+        <option value="series" selected>Série de 2021 (M + e sen M + …)</option>
+        <option value="M">Circular (E₀ = M)</option>
+        <option value="pi">Ponto fixo (E₀ = π)</option>
+      </select>
+    </label>
+
+    <label class="field">Tolerância
+      <select id="tolSelect">
+        <option value="1e-4">10⁻⁴</option>
+        <option value="1e-6" selected>10⁻⁶ (padrão 2021)</option>
+        <option value="1e-10">10⁻¹⁰</option>
+      </select>
+    </label>
+
+    <label class="field">Máx. iterações
+      <input type="number" id="inputMaxIter" min="1" max="200" step="1" value="50" aria-label="Máximo de iterações">
+    </label>
+  </div>
+
+  <div class="presets">
+    <button type="button" id="presetCirc">Circular (e = 0)</button>
+    <button type="button" id="presetA03">Estrela 2 A03 (e = 0,4056)</button>
+    <button type="button" id="presetHist">Histórico 2021 (e = 0,4313)</button>
+    <button type="button" id="presetHigh">Excentricidade alta (e = 0,90)</button>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Histórico passo a passo de Newton">
+  <div class="row">
+    <h2>Iterações de Newton corrigido vs. parada histórica</h2>
+    <small id="iterSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Iteração k</th>
+          <th>Estimativa E<sub>k</sub></th>
+          <th>Mudança |ΔE|</th>
+          <th>Resíduo |E − e sen(E) − M|</th>
+          <th>Observação</th>
+        </tr>
+      </thead>
+      <tbody id="iterBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>O que aconteceu na célula In[27] do trabalho de 2021?</summary>
+  <p>No exercício de 2021, a função <code>kepler_eq(M, e)</code> atualizava <code>E_0 = E</code> <strong>antes</strong> de testar <code>if abs(E - E_0) &lt; 1e-6</code>. Como <code>E - E_0</code> passava a valer sempre zero, o laço declarava convergência logo na primeira iteração, independentemente do resíduo real da equação de Kepler.</p>
+  <p>Para <code>e = 0</code> (caso circular), o chute inicial já é exato e o erro desaparece. Em órbitas excêntricas como <code>e = 0,9</code>, o erro oculto na iteração 1 é evidente quando confrontado com o resíduo e com a solução por bisseção.</p>
+  <p>Referências: <a href="https://openstax.org/books/calculus-volume-1/pages/4-9-newtons-method">OpenStax · Método de Newton</a> · <a href="../../a03.html">A03 · Velocidade radial</a>.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os valores de excentricidade dos exemplos (<code>0,4056</code> e <code>0,4313</code>) correspondem respectivamente à reanálise e ao ajuste histórico da série 2 de <a href="../../a03.html">A03</a>.</p>
+  <p>O método supõe órbita elíptica ligada (<code>0 ≤ e &lt; 1</code>) e não isola sozinho o efeito desse bug sobre os demais parâmetros do ajuste orbital de 2021.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c04.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const tangentCanvas = $("tangentCanvas");
+const convCanvas = $("convCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 6) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let cmp = null;
+let stepIdx = 0;
+let animFrame = 0;
+let animPaused = false;
+
+function drawTangentPlot(cmp, idx) {
+  const { ctx, w, h } = sizeCanvas(tangentCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const hist = cmp.newton.history;
+  const allE = hist.map((s) => s.E).concat([cmp.reference.E, cmp.buggy.E]);
+  const eMin = Math.min(...allE) - 0.35;
+  const eMax = Math.max(...allE) + 0.35;
+
+  const samples = 160;
+  let yMin = 0;
+  let yMax = 0;
+  for (let i = 0; i <= samples; i++) {
+    const E = eMin + ((eMax - eMin) * i) / samples;
+    const y = C04.keplerF(E, cmp.e, cmp.M);
+    yMin = Math.min(yMin, y);
+    yMax = Math.max(yMax, y);
+  }
+  const yPad = Math.max((yMax - yMin) * 0.14, 0.25);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (E) => pad.l + ((E - eMin) / Math.max(eMax - eMin, 1e-6)) * (w - pad.l - pad.r);
+  const Y = (y) => h - pad.b - ((y - yMin) / Math.max(yMax - yMin, 1e-6)) * (h - pad.t - pad.b);
+  const y0 = Y(0);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, y0);
+  ctx.lineTo(w - pad.r, y0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const ev = eMin + ((eMax - eMin) * i) / 4;
+    ctx.fillText(ev.toFixed(2).replace(".", ","), X(ev), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(yMax.toFixed(2).replace(".", ","), pad.l - 6, pad.t + 8);
+  ctx.fillText("0", pad.l - 6, y0 + 4);
+  ctx.fillText(yMin.toFixed(2).replace(".", ","), pad.l - 6, h - pad.b);
+
+  // Curve f(E)
+  ctx.strokeStyle = "#f6f4ec";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= samples; i++) {
+    const E = eMin + ((eMax - eMin) * i) / samples;
+    const px = X(E);
+    const py = Y(C04.keplerF(E, cmp.e, cmp.M));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Tangents up to current step
+  const maxStep = Math.min(idx, hist.length - 1);
+  for (let k = 0; k < maxStep; k++) {
+    const Ek = hist[k].E;
+    const Ek1 = hist[k + 1].E;
+    const fk = C04.keplerF(Ek, cmp.e, cmp.M);
+    const isLast = k === maxStep - 1;
+    ctx.strokeStyle = isLast ? "#ffd18c" : "rgba(255, 209, 140, 0.35)";
+    ctx.lineWidth = isLast ? 2 : 1.1;
+    ctx.beginPath();
+    ctx.moveTo(X(Ek), y0);
+    ctx.lineTo(X(Ek), Y(fk));
+    ctx.lineTo(X(Ek1), y0);
+    ctx.stroke();
+  }
+
+  // Reference root
+  ctx.fillStyle = "#80e2d3";
+  ctx.beginPath();
+  ctx.arc(X(cmp.reference.E), y0, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Historical buggy stop (iter 1)
+  const bx = X(cmp.buggy.E);
+  ctx.strokeStyle = "#ff9e7d";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(bx - 5, y0 - 5);
+  ctx.lineTo(bx + 5, y0 + 5);
+  ctx.moveTo(bx + 5, y0 - 5);
+  ctx.lineTo(bx - 5, y0 + 5);
+  ctx.stroke();
+
+  // Current Newton iterate
+  const cur = hist[maxStep];
+  ctx.fillStyle = "#ffd18c";
+  ctx.beginPath();
+  ctx.arc(X(cur.E), y0, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawConvPlot(cmp, idx) {
+  const { ctx, w, h } = sizeCanvas(convCanvas);
+  const pad = { l: 48, r: 18, t: 18, b: 30 };
+  const hist = cmp.newton.history;
+  const maxIter = Math.max(1, hist.length - 1);
+  const minLog = -13;
+  const maxLog = 1;
+
+  const X = (k) => pad.l + (k / maxIter) * (w - pad.l - pad.r);
+  const Y = (v) => {
+    const lv = Math.max(minLog, Math.min(maxLog, Math.log10(Math.max(v, 1e-14))));
+    return h - pad.b - ((lv - minLog) / (maxLog - minLog)) * (h - pad.t - pad.b);
+  };
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  const yTol = Y(cmp.tol);
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(pad.l, yTol);
+  ctx.lineTo(w - pad.r, yTol);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let k = 0; k <= maxIter; k++) {
+    if (maxIter <= 8 || k % Math.ceil(maxIter / 6) === 0 || k === maxIter) {
+      ctx.fillText(String(k), X(k), h - 10);
+    }
+  }
+  ctx.textAlign = "right";
+  ctx.fillText("10⁰", pad.l - 6, Y(1) + 4);
+  ctx.fillText("tol", pad.l - 6, yTol + 4);
+  ctx.fillText("10⁻¹²", pad.l - 6, Y(1e-12) + 4);
+
+  const lim = Math.min(idx, hist.length - 1);
+  // Residual curve
+  ctx.strokeStyle = "#80e2d3";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let k = 0; k <= lim; k++) {
+    const px = X(k);
+    const py = Y(hist[k].residual);
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Delta curve
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let started = false;
+  for (let k = 1; k <= lim; k++) {
+    if (hist[k].delta === null) continue;
+    const px = X(k);
+    const py = Y(hist[k].delta);
+    if (!started) { ctx.moveTo(px, py); started = true; }
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+}
+
+function renderState() {
+  if (!cmp) return;
+  const hist = cmp.newton.history;
+  const idx = Math.min(stepIdx, hist.length - 1);
+  const cur = hist[idx];
+
+  $("stepOut").textContent = `Iteração ${cur.iter} / ${hist.length - 1}`;
+  $("statBuggy").textContent = `${fmt(cmp.buggy.E, 6)} (res. ${cmp.buggy.residual.toExponential(1)})`;
+  $("statNewton").textContent = `${fmt(cmp.newton.E, 6)} (${cmp.newton.iterations} it.)`;
+  $("statRef").textContent = fmt(cmp.reference.E, 6);
+  $("statHidden").textContent = cmp.hiddenError.toExponential(2);
+
+  const badge = $("bugBadge");
+  if (cmp.hiddenError > cmp.tol) {
+    badge.className = "badge bad";
+    badge.textContent = `Parada precoce: código de 2021 reportou ΔE = 0 com erro de ${cmp.hiddenError.toExponential(2)}`;
+  } else {
+    badge.className = "badge ok";
+    badge.textContent = `Chute inicial já dentro da tolerância (erro ${cmp.hiddenError.toExponential(2)})`;
+  }
+
+  $("tangentCaption").textContent = `Passo ${cur.iter}: E = ${fmt(cur.E, 6)}, f(E) = ${C04.keplerF(cur.E, cmp.e, cmp.M).toExponential(2)}`;
+  $("convCaption").textContent = cmp.newton.converged
+    ? `Newton atingiu a tolerância. Iterações realizadas — ${cmp.newton.iterations}. O código de 2021 parou no primeiro.`
+    : `Newton não convergiu. Limite de iterações atingido (${cmp.newton.iterations}). Confira o resíduo.`;
+  $("iterSummary").textContent = `Tolerância: ${cmp.tol.toExponential(0)} · E₀ = ${fmt(cmp.E0, 6)}`;
+
+  $("iterBody").innerHTML = hist
+    .map((row) => {
+      const note =
+        row.iter === 0
+          ? "Chute inicial"
+          : row.iter === 1
+          ? "Código de 2021 parou aqui (ΔE reportado = 0)"
+          : row.iter === hist.length - 1 && cmp.newton.converged
+          ? "Convergência real atingida"
+          : "Refinamento";
+      return `<tr>
+        <td class="num">${row.iter}</td>
+        <td class="num">${fmt(row.E, 8)}</td>
+        <td class="num">${row.delta === null ? "—" : row.delta.toExponential(3)}</td>
+        <td class="num">${row.residual.toExponential(3)}</td>
+        <td>${note}</td>
+      </tr>`;
+    })
+    .join("");
+
+  drawTangentPlot(cmp, idx);
+  drawConvPlot(cmp, idx);
+}
+
+function recompute(jumpToEnd = true) {
+  const e = Number($("inputE").value);
+  const M = Number($("inputM").value);
+  const tol = Number($("tolSelect").value);
+  const maxIter = Number($("inputMaxIter").value);
+  const guessMode = $("guessSelect").value;
+
+  $("eOut").textContent = Number.isFinite(e) ? e.toFixed(2).replace(".", ",") : "—";
+  $("mOut").textContent = Number.isFinite(M) ? M.toFixed(2).replace(".", ",") : "—";
+
+  try {
+    cmp = C04.compareKepler({ M, e, tol, maxIter, guessMode });
+    showError("");
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  const maxIdx = cmp.newton.history.length - 1;
+  $("stepSlider").max = String(maxIdx);
+  stepIdx = jumpToEnd ? maxIdx : Math.min(stepIdx, maxIdx);
+  $("stepSlider").value = String(stepIdx);
+  renderState();
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar iterações";
+}
+
+$("play").onclick = () => {
+  if (!cmp) return;
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  const maxIdx = cmp.newton.history.length - 1;
+  if (!animPaused || stepIdx >= maxIdx) stepIdx = 0;
+  let lastTick = performance.now();
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    if (now - lastTick >= 420) {
+      lastTick = now;
+      stepIdx++;
+      $("stepSlider").value = String(stepIdx);
+      renderState();
+      if (stepIdx >= maxIdx) {
+        stopAnim();
+        return;
+      }
+    }
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("stepSlider").oninput = () => {
+  stopAnim();
+  stepIdx = Number($("stepSlider").value);
+  renderState();
+};
+
+$("rangeE").oninput = () => { stopAnim(); $("inputE").value = $("rangeE").value; recompute(true); };
+$("inputE").oninput = () => {
+  stopAnim();
+  const v = Number($("inputE").value);
+  if (Number.isFinite(v) && v >= 0 && v <= 0.95) $("rangeE").value = String(v);
+  recompute(true);
+};
+$("rangeM").oninput = () => { stopAnim(); $("inputM").value = $("rangeM").value; recompute(true); };
+$("inputM").oninput = () => {
+  stopAnim();
+  const v = Number($("inputM").value);
+  if (Number.isFinite(v) && v >= 0 && v <= 6.28) $("rangeM").value = String(v);
+  recompute(true);
+};
+for (const id of ["guessSelect", "tolSelect", "inputMaxIter"]) {
+  $(id).oninput = () => { stopAnim(); recompute(true); };
+}
+
+function applyPreset(eVal, mVal) {
+  stopAnim();
+  $("inputE").value = String(eVal);
+  $("rangeE").value = String(Math.min(0.95, Math.max(0, eVal)));
+  $("inputM").value = String(mVal);
+  $("rangeM").value = String(Math.min(6.28, Math.max(0, mVal)));
+  recompute(true);
+}
+
+$("presetCirc").onclick = () => applyPreset(0, 1.2);
+$("presetA03").onclick = () => applyPreset(0.4056, 0.8);
+$("presetHist").onclick = () => applyPreset(0.4313, 0.7);
+$("presetHigh").onclick = () => applyPreset(0.9, 0.1);
+$("reset").onclick = () => {
+  $("guessSelect").value = "series";
+  $("tolSelect").value = "1e-6";
+  $("inputMaxIter").value = "50";
+  applyPreset(0.9, 0.1);
+};
+
+new ResizeObserver(renderState).observe(tangentCanvas);
+recompute(true);
+</script>
+</html>

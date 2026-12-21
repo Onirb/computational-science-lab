@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C03 · Regra da cadeia em dois caminhos · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="c02.html">← C02</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+    <a href="c04.html">C04 →</a>
+  </nav>
+</header>
+
+<h1>Por quais caminhos um parâmetro altera a perda?</h1>
+<p>Um único parâmetro t move simultaneamente x(t) e y(t). Acompanhe as duas parcelas da regra da cadeia avançando em paralelo, veja quando têm sinais opostos e se cancelam e altere o peso de y².</p>
+
+<div class="stats">
+  <div><span>Perda L(x, y)</span><b id="statLoss"></b></div>
+  <div><span>Caminho via x · (∂L/∂x)(dx/dt)</span><b id="statContribX" class="mint"></b></div>
+  <div><span>Caminho via y · (∂L/∂y)(dy/dt)</span><b id="statContribY" class="coral"></b></div>
+  <div><span>Derivada total dL/dt</span><b id="statTotal" class="gold"></b></div>
+</div>
+
+<div class="grid grid-1-12">
+  <section class="panel" aria-label="Plano xy e curvas de nível">
+    <div class="row">
+      <h2>Plano (x, y) e curvas de nível de L</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">● Ponto (x, y)</span>
+        <span class="gold">→ Velocidade v</span>
+        <span class="coral">→ ∇L</span>
+      </div>
+    </div>
+    <canvas id="planeCanvas" class="canvas-tall" role="img" aria-label="Curvas de nível de L(x, y), trajetória paramétrica e vetores velocidade e gradiente."></canvas>
+    <small id="planeCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Parcelas paralelas da derivada">
+    <div class="row">
+      <h2>Contribuições em paralelo ao longo de t</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Via x</span>
+        <span class="coral">━ Via y</span>
+        <span class="gold">━ Soma dL/dt</span>
+      </div>
+    </div>
+    <canvas id="derivCanvas" class="canvas-tall" role="img" aria-label="Gráfico paralelo das duas parcelas da regra da cadeia e da derivada total em função de t."></canvas>
+    <small id="derivCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar t</button>
+  <output id="tOut"></output>
+  <input type="range" id="tSlider" min="0" max="6283" value="785" aria-label="Parâmetro t">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<section class="panel" aria-label="Parâmetros da regra da cadeia">
+  <div class="row">
+    <h2>Trajetória e pesos de L(x, y) = x² + w<sub>y</sub> y²</h2>
+    <span id="cancelBadge" class="badge"></span>
+  </div>
+
+  <div class="controls controls-3">
+    <label class="field">Trajetória (x(t), y(t))
+      <select id="modeSelect">
+        <option value="circle">x = cos(t), y = sen(t)</option>
+        <option value="lissajous">x = cos(t), y = sen(2t)</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <label for="inputT">Parâmetro t (rad)</label>
+      <input type="number" id="inputT" step="0.05" value="0.7854" aria-label="Parâmetro t em radianos">
+    </div>
+
+    <div class="field">
+      <label for="inputWy">Peso de y² (w<sub>y</sub> = <output id="wyOut">1,00</output>)</label>
+      <div class="inline">
+        <input type="range" id="rangeWy" min="0.2" max="3" step="0.05" value="1" aria-label="Deslizador de peso wy">
+        <input type="number" id="inputWy" min="-10" max="10" step="0.1" value="1" aria-label="Peso wy">
+      </div>
+    </div>
+  </div>
+
+  <div class="presets">
+    <button type="button" id="presetCancel">Cancelamento exato (w_y = 1)</button>
+    <button type="button" id="presetAsym">Peso maior em y² (w_y = 2,5)</button>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Decomposição da regra da cadeia">
+  <div class="row">
+    <h2>Parcelas da regra da cadeia e diferenças finitas</h2>
+    <small id="fdSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Caminho</th>
+          <th>Taxa intermediária</th>
+          <th>Sensibilidade de L</th>
+          <th>Contribuição</th>
+        </tr>
+      </thead>
+      <tbody id="chainBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Quando as duas parcelas se cancelam?</summary>
+  <p>Pela regra da cadeia, dL/dt = (∂L/∂x)(dx/dt) + (∂L/∂y)(dy/dt). Para x(t) = cos(t), y(t) = sen(t) e L(x, y) = x² + y², temos (∂L/∂x)(dx/dt) = −2 cos(t) sen(t) e (∂L/∂y)(dy/dt) = +2 sen(t) cos(t). As duas contribuições têm exatamente sinais opostos e se cancelam em todo t, mantendo L(t) = 1 constante (o vetor velocidade é tangente à curva de nível e perpendicular ao gradiente ∇L).</p>
+  <p>Ao alterar o peso w<sub>y</sub> de y² para um valor diferente de 1, as curvas de nível deixam de ser círculos e passam a ser elipses; os dois caminhos deixam de se cancelar e dL/dt = (w<sub>y</sub> − 1) sen(2t).</p>
+</details>
+
+<details>
+  <summary>Conferência por diferenças finitas e referência</summary>
+  <p>A derivada total analítica obtida pela soma dos dois caminhos é comparada em tempo real com a aproximação por diferenças finitas centrais [L(t + ε) − L(t − ε)] / (2ε) com ε = 10⁻⁶.</p>
+  <p>Referência didática: <a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/resources/lecture-videos/">MIT OCW 18.02SC · Sessões 32 e 34 sobre a regra da cadeia</a>.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Todas as trajetórias e superfícies (<code>L = x² + w<sub>y</sub> y²</code>) são modelos analíticos sintéticos diferenciáveis. A demonstração isola a decomposição linear da derivada total em duas variáveis intermediárias e não cobre funções não diferenciáveis ou com restrições acopladas externas. Confira a derivada total comparando a soma das contribuições com a diferença finita.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c03.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const planeCanvas = $("planeCanvas");
+const derivCanvas = $("derivCanvas");
+const { sizeCanvas, drawArrow } = LabUI;
+const fmt = (v, d = 4) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let animFrame = 0;
+let animPaused = false;
+
+function drawPlane(res) {
+  const { ctx, w, h } = sizeCanvas(planeCanvas);
+  const size = Math.min(w, h) - 44;
+  const cx = w / 2;
+  const cy = h / 2;
+  const scale = size / 3.2; // domain [-1.6, 1.6]
+  const X = (x) => cx + x * scale;
+  const Y = (y) => cy - y * scale;
+
+  // Axes
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(X(-1.6), cy);
+  ctx.lineTo(X(1.6), cy);
+  ctx.moveTo(cx, Y(-1.6));
+  ctx.lineTo(cx, Y(1.6));
+  ctx.stroke();
+
+  // Level curves L = c
+  const levels = [0.25, 0.6, 1.0, 1.6, 2.4];
+  for (const c of levels) {
+    if (res.wy <= 0) continue;
+    const rx = Math.sqrt(c / res.wx) * scale;
+    const ry = Math.sqrt(c / res.wy) * scale;
+    ctx.strokeStyle = Math.abs(c - res.L) < 0.08 ? "rgba(255, 209, 140, 0.55)" : "#1f3246";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Parametric path
+  const path = C03.PATHS[res.mode];
+  ctx.strokeStyle = "#4b6982";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i <= 200; i++) {
+    const ti = (2 * Math.PI * i) / 200;
+    const px = X(path.x(ti));
+    const py = Y(path.y(ti));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Vectors from (x, y)
+  const px = X(res.x);
+  const py = Y(res.y);
+  drawArrow(ctx, px, py, X(res.x + 0.45 * res.dxdt), Y(res.y + 0.45 * res.dydt), "#ffd18c");
+  drawArrow(ctx, px, py, X(res.x + 0.25 * res.dLdx), Y(res.y + 0.25 * res.dLdy), "#ff9e7d");
+
+  ctx.fillStyle = "#80e2d3";
+  ctx.beginPath();
+  ctx.arc(px, py, 5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawDerivatives(res) {
+  const { ctx, w, h } = sizeCanvas(derivCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const tMax = 2 * Math.PI;
+  const samples = 200;
+  const pts = [];
+  let maxAbs = 1;
+
+  for (let i = 0; i <= samples; i++) {
+    const ti = (tMax * i) / samples;
+    const ev = C03.evaluateChainRule({ mode: res.mode, t: ti, wx: res.wx, wy: res.wy });
+    pts.push(ev);
+    maxAbs = Math.max(maxAbs, Math.abs(ev.contribX), Math.abs(ev.contribY), Math.abs(ev.total));
+  }
+  const yLim = maxAbs * 1.15;
+  const X = (t) => pad.l + ((t % tMax + tMax) % tMax) / tMax * (w - pad.l - pad.r);
+  const Xraw = (t) => pad.l + (t / tMax) * (w - pad.l - pad.r);
+  const Y = (v) => h - pad.b - ((v + yLim) / (2 * yLim)) * (h - pad.t - pad.b);
+  const y0 = Y(0);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, y0);
+  ctx.lineTo(w - pad.r, y0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  const labels = ["0", "π/2", "π", "3π/2", "2π"];
+  for (let i = 0; i <= 4; i++) {
+    ctx.fillText(labels[i], Xraw((tMax * i) / 4), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(`+${yLim.toFixed(1)}`, pad.l - 6, pad.t + 8);
+  ctx.fillText("0", pad.l - 6, y0 + 4);
+  ctx.fillText(`-${yLim.toFixed(1)}`, pad.l - 6, h - pad.b);
+
+  const plotLine = (key, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const px = Xraw(pts[i].t);
+      const py = Y(pts[i][key]);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  };
+
+  plotLine("contribX", "#80e2d3", 1.8);
+  plotLine("contribY", "#ff9e7d", 1.8);
+  plotLine("total", "#ffd18c", 2.4);
+
+  const tx = X(res.t);
+  ctx.strokeStyle = "#ffd18c";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(tx, pad.t);
+  ctx.lineTo(tx, h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  for (const [key, color] of [["contribX", "#80e2d3"], ["contribY", "#ff9e7d"], ["total", "#ffd18c"]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(tx, Y(res[key]), 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function render() {
+  const mode = $("modeSelect").value;
+  const t = Number($("inputT").value);
+  const wy = Number($("inputWy").value);
+  $("wyOut").textContent = Number.isFinite(wy) ? fmt(wy, 2) : "—";
+
+  let res;
+  try {
+    res = C03.evaluateChainRule({ mode, t, wx: 1, wy });
+    showError("");
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  $("tOut").textContent = `t = ${fmt(t, 3)} rad`;
+  $("statLoss").textContent = fmt(res.L, 4);
+  $("statContribX").textContent = fmt(res.contribX, 5);
+  $("statContribY").textContent = fmt(res.contribY, 5);
+  $("statTotal").textContent = fmt(res.total, 6);
+
+  const badge = $("cancelBadge");
+  if (mode === "circle" && Math.abs(res.wy - 1) < 1e-9) {
+    badge.className = "badge ok";
+    badge.textContent = "Cancelamento exato: dL/dt = 0 em todo t";
+  } else {
+    badge.className = "badge";
+    badge.textContent = "Parcelas não se cancelam identicamente";
+  }
+
+  $("planeCaption").textContent = `x = ${fmt(res.x, 3)}, y = ${fmt(res.y, 3)} · ∇L = (${fmt(res.dLdx, 2)}, ${fmt(res.dLdy, 2)})`;
+  $("derivCaption").textContent = `Via x: ${fmt(res.contribX, 4)} · Via y: ${fmt(res.contribY, 4)} · Soma: ${fmt(res.total, 6)}`;
+  $("fdSummary").textContent = `Diferenças finitas: ${fmt(res.finiteDiffTotal, 6)} (erro ${res.diffError.toExponential(2)})`;
+
+  $("chainBody").innerHTML = `
+    <tr><td>Caminho x(t)</td><td class="num">dx/dt = ${fmt(res.dxdt, 5)}</td><td class="num">∂L/∂x = ${fmt(res.dLdx, 5)}</td><td class="num mint">${fmt(res.contribX, 6)}</td></tr>
+    <tr><td>Caminho y(t)</td><td class="num">dy/dt = ${fmt(res.dydt, 5)}</td><td class="num">∂L/∂y = ${fmt(res.dLdy, 5)}</td><td class="num coral">${fmt(res.contribY, 6)}</td></tr>
+    <tr><td><b>Total dL/dt</b></td><td colspan="2">Soma dos dois caminhos</td><td class="num gold"><b>${fmt(res.total, 6)}</b></td></tr>
+  `;
+
+  drawPlane(res);
+  drawDerivatives(res);
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar t";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  const tMax = 2 * Math.PI;
+  let tCur = Number($("inputT").value);
+  if (!Number.isFinite(tCur) || !animPaused) tCur = tCur % tMax;
+  let last = performance.now();
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    const dt = (now - last) / 1000;
+    last = now;
+    tCur = (tCur + dt * 1.1) % tMax;
+    $("inputT").value = tCur.toFixed(4);
+    $("tSlider").value = String(Math.round(tCur * 1000));
+    render();
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("tSlider").oninput = () => {
+  stopAnim();
+  $("inputT").value = (Number($("tSlider").value) / 1000).toFixed(4);
+  render();
+};
+
+$("inputT").oninput = () => {
+  stopAnim();
+  const v = Number($("inputT").value);
+  if (Number.isFinite(v)) {
+    const wrapped = ((v % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    $("tSlider").value = String(Math.round(wrapped * 1000));
+  }
+  render();
+};
+
+$("rangeWy").oninput = () => {
+  $("inputWy").value = $("rangeWy").value;
+  render();
+};
+$("inputWy").oninput = () => {
+  const v = Number($("inputWy").value);
+  if (Number.isFinite(v) && v >= 0.2 && v <= 3) $("rangeWy").value = String(v);
+  render();
+};
+
+$("modeSelect").onchange = render;
+
+$("presetCancel").onclick = () => {
+  $("modeSelect").value = "circle";
+  $("inputWy").value = "1";
+  $("rangeWy").value = "1";
+  render();
+};
+$("presetAsym").onclick = () => {
+  $("modeSelect").value = "circle";
+  $("inputWy").value = "2.5";
+  $("rangeWy").value = "2.5";
+  render();
+};
+$("reset").onclick = () => {
+  stopAnim();
+  $("modeSelect").value = "circle";
+  $("inputT").value = "0.7854";
+  $("tSlider").value = "785";
+  $("inputWy").value = "1";
+  $("rangeWy").value = "1";
+  render();
+};
+
+new ResizeObserver(render).observe(planeCanvas);
+render();
+</script>
+</html>
