@@ -26,6 +26,12 @@ Em uma trajetória circular, as contribuições de x e y podem se cancelar. Mude
 
 **[Executar C03 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c03.html)** · [Código](experiments/c/c03.js) · [Testes](tests/c03.test.mjs)
 
+### C04 · Equação de Kepler e método de Newton
+
+Compare a órbita circular com uma de excentricidade 0,90. Acompanhe as tangentes e o resíduo para entender por que o algoritmo de 2021 podia parar cedo demais.
+
+**[Executar C04 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c04.html)** · [Código](experiments/c/c04.js) · [Testes](tests/c04.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
