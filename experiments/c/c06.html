@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C06 · Eliminação de Gauss e pivoteamento · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="c05.html">← C05</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Por que a ordem dos pivôs afeta uma solução numérica?</h1>
+<p>Anime as operações elementares da eliminação de Gauss e compare o caminho sem troca de linhas com o pivoteamento parcial quando o pivô se aproxima de zero em aritmética de precisão finita.</p>
+
+<div class="stats">
+  <div><span>Erro ||x − x*||<sub>∞</sub> sem troca</span><b id="statErrNo" class="coral"></b></div>
+  <div><span>Erro ||x − x*||<sub>∞</sub> com pivoteamento</span><b id="statErrYes" class="mint"></b></div>
+  <div><span>Resíduo ||Ax − b||<sub>∞</sub> (sem / com)</span><b id="statRes" class="gold"></b></div>
+  <div><span>Estado do sistema</span><b id="statStatus"></b></div>
+</div>
+
+<div class="grid grid-equal">
+  <section class="panel" aria-label="Sem troca de linhas">
+    <div class="row">
+      <h2>Sem troca de linhas</h2>
+      <small id="noPivotOp" class="coral"></small>
+    </div>
+    <div class="matrixWrap"><table id="noPivotTable"></table></div>
+    <small id="noPivotSol"></small>
+  </section>
+
+  <section class="panel" aria-label="Com pivoteamento parcial">
+    <div class="row">
+      <h2>Com pivoteamento parcial</h2>
+      <small id="withPivotOp" class="mint"></small>
+    </div>
+    <div class="matrixWrap"><table id="withPivotTable"></table></div>
+    <small id="withPivotSol"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar etapas</button>
+  <output id="stepOut"></output>
+  <input type="range" id="stepSlider" min="0" max="2" value="2" aria-label="Etapa da eliminação">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<section class="panel" aria-label="Configuração do sistema e precisão">
+  <div class="controls controls-3">
+    <label class="field">Sistema linear
+      <select id="presetSelect">
+        <option value="tiny2x2">2×2 · pivô pequeno ε (x* = [1, 1])</option>
+        <option value="tiny3x3">3×3 · pivô pequeno ε (x* = [1, 2, −1])</option>
+        <option value="singular">2×2 · sistema singular (linhas proporcionais)</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <label for="expSlider">Tamanho do pivô ε = <output id="epsOut">10⁻⁷</output></label>
+      <input type="range" id="expSlider" min="-12" max="-1" step="1" value="-7" aria-label="Expoente de epsilon">
+    </div>
+
+    <label class="field">Precisão aritmética
+      <select id="precSelect">
+        <option value="f32" selected>Float32 (precisão simples)</option>
+        <option value="sig4">4 dígitos significativos</option>
+        <option value="sig6">6 dígitos significativos</option>
+        <option value="f64">Float64 (precisão dupla)</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Erro em função de epsilon">
+  <div class="row">
+    <h2>Erro na solução vs. tamanho do pivô ε (escala log-log)</h2>
+    <div class="legend" style="font-size:13px">
+      <span class="coral">━ Sem troca de linhas</span>
+      <span class="mint">━ Com pivoteamento</span>
+    </div>
+  </div>
+  <canvas id="errorCanvas" class="canvas-compact" role="img" aria-label="Gráfico em escala log-log do erro máximo da solução em função do parâmetro épsilon com e sem pivoteamento."></canvas>
+  <small id="chartCaption"></small>
+</section>
+
+<details>
+  <summary>Por que um pivô pequeno destrói dígitos significativos?</summary>
+  <p>Quando o primeiro pivô ε é muito menor que os demais coeficientes, o multiplicador m = 1/ε torna-se enorme. Ao calcular L₂ − m·L₁ em precisão finita, o termo dominante absorve toda a mantissa e apaga o pequeno termo de ordem 1, provocando cancelamento catastrófico na retrosubstituição.</p>
+  <p>O pivoteamento parcial escolhe em cada coluna a linha de maior valor absoluto (|m| ≤ 1), evitando a amplificação do erro de arredondamento. Quando todas as linhas restantes também têm pivô nulo, o sistema é identificado explicitamente como singular.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os sistemas 2×2 e 3×3 mostram como o arredondamento afeta a eliminação. O algoritmo parcial escolhe o maior pivô em módulo na coluna ativa. Um critério que só troca linhas quando o candidato supera o dobro do pivô atual pode ignorar a melhor opção. Os testes também verificam se a divisão por zero é evitada em um sistema singular.</p>
+  <p>O experimento simula arredondamento após cada operação elementar usando <code>Math.fround</code> (Float32) ou <code>toPrecision</code>, não cobrindo pivoteamento completo nem sistemas esparsos de grande porte.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c06.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const errorCanvas = $("errorCanvas");
+const { sizeCanvas } = LabUI;
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+const fmtNum = (v) => (Number.isFinite(v) ? (Math.abs(v) < 1e-3 && v !== 0 ? v.toExponential(3) : Number(v.toPrecision(6)).toString()) : "—");
+
+let cmp = null;
+let stepIdx = 0;
+let animFrame = 0;
+let animPaused = false;
+
+function renderMatrix(tableEl, step) {
+  if (!step) { tableEl.innerHTML = ""; return; }
+  const rows = step.aug;
+  const cols = rows[0].length - 1;
+  const header = `<thead><tr>${Array.from({ length: cols }, (_, j) => `<th>x${j + 1}</th>`).join("")}<th>b</th></tr></thead>`;
+  const body = rows
+    .map((r, i) => {
+      const cls = i === step.pivotRow ? ' class="pivotRow"' : "";
+      return `<tr${cls}>${r.map((v) => `<td class="num">${fmtNum(v)}</td>`).join("")}</tr>`;
+    })
+    .join("");
+  tableEl.innerHTML = `${header}<tbody>${body}</tbody>`;
+}
+
+function drawErrorSweep(preset, precision, currentExp) {
+  const { ctx, w, h } = sizeCanvas(errorCanvas);
+  const pad = { l: 54, r: 18, t: 18, b: 30 };
+  if (preset === "singular") {
+    ctx.fillStyle = "#ff9e7d";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillText("Sistema singular: não possui solução única para varredura de ε.", pad.l, h / 2);
+    $("chartCaption").textContent = "Sistema singular detectado explicitamente.";
+    return;
+  }
+
+  const exps = [];
+  for (let e = -1; e >= -12; e--) exps.push(e);
+  const noPts = [];
+  const yesPts = [];
+  for (const e of exps) {
+    const r = C06.compareElimination({ preset, eps: Math.pow(10, e), precision });
+    noPts.push({ e, val: r.noPivot.ok ? Math.max(r.noPivot.errorInf, 1e-16) : 10 });
+    yesPts.push({ e, val: r.withPivot.ok ? Math.max(r.withPivot.errorInf, 1e-16) : 10 });
+  }
+
+  const minLog = -16;
+  const maxLog = 2;
+  const X = (e) => pad.l + ((e + 12) / 11) * (w - pad.l - pad.r);
+  const Y = (v) => {
+    const lv = Math.max(minLog, Math.min(maxLog, Math.log10(v)));
+    return h - pad.b - ((lv - minLog) / (maxLog - minLog)) * (h - pad.t - pad.b);
+  };
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, Y(1));
+  ctx.lineTo(w - pad.r, Y(1));
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (const e of [-12, -9, -6, -3, -1]) {
+    ctx.fillText(`10^${e}`, X(e), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText("10⁰", pad.l - 6, Y(1) + 4);
+  ctx.fillText("10⁻⁸", pad.l - 6, Y(1e-8) + 4);
+  ctx.fillText("10⁻¹⁶", pad.l - 6, Y(1e-16) + 4);
+
+  const plot = (pts, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const px = X(p.e);
+      const py = Y(p.val);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  };
+  plot(noPts, "#ff9e7d");
+  plot(yesPts, "#80e2d3");
+
+  const cx = X(currentExp);
+  ctx.strokeStyle = "#ffd18c";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(cx, pad.t);
+  ctx.lineTo(cx, h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  $("chartCaption").textContent = `Varredura de ε = 10⁻¹ até 10⁻¹² na precisão ${C06.PRECISIONS[precision]}.`;
+}
+
+function renderState() {
+  if (!cmp) return;
+  const maxStep = Math.max(cmp.noPivot.steps.length, cmp.withPivot.steps.length) - 1;
+  const idx = Math.min(stepIdx, maxStep);
+  const sNo = cmp.noPivot.steps[Math.min(idx, cmp.noPivot.steps.length - 1)];
+  const sYes = cmp.withPivot.steps[Math.min(idx, cmp.withPivot.steps.length - 1)];
+
+  $("stepOut").textContent = `Etapa ${idx} / ${maxStep}`;
+  renderMatrix($("noPivotTable"), sNo);
+  renderMatrix($("withPivotTable"), sYes);
+  $("noPivotOp").textContent = sNo.desc;
+  $("withPivotOp").textContent = sYes.desc;
+
+  $("noPivotSol").textContent = cmp.noPivot.ok
+    ? `Solução: [${cmp.noPivot.x.map(fmtNum).join(", ")}] · erro = ${cmp.noPivot.errorInf !== null ? cmp.noPivot.errorInf.toExponential(2) : "—"}`
+    : cmp.noPivot.error;
+  $("withPivotSol").textContent = cmp.withPivot.ok
+    ? `Solução: [${cmp.withPivot.x.map(fmtNum).join(", ")}] · erro = ${cmp.withPivot.errorInf !== null ? cmp.withPivot.errorInf.toExponential(2) : "—"}`
+    : cmp.withPivot.error;
+
+  $("statErrNo").textContent = cmp.noPivot.errorInf !== null ? cmp.noPivot.errorInf.toExponential(2) : "Singular";
+  $("statErrYes").textContent = cmp.withPivot.errorInf !== null ? cmp.withPivot.errorInf.toExponential(2) : "Singular";
+  $("statRes").textContent =
+    cmp.noPivot.ok && cmp.withPivot.ok
+      ? `${cmp.noPivot.residualInf.toExponential(1)} / ${cmp.withPivot.residualInf.toExponential(1)}`
+      : "—";
+  $("statStatus").textContent = cmp.sys.exactX ? "Invertível" : "Singular";
+
+  if (!cmp.noPivot.ok || !cmp.withPivot.ok) {
+    showError(cmp.withPivot.error || cmp.noPivot.error);
+  } else {
+    showError("");
+  }
+
+  drawErrorSweep(cmp.sys.id, cmp.precision, Number($("expSlider").value));
+}
+
+function recompute(jumpToEnd = true) {
+  const preset = $("presetSelect").value;
+  const exp = Number($("expSlider").value);
+  const eps = Math.pow(10, exp);
+  const precision = $("precSelect").value;
+  $("epsOut").textContent = `10^${exp}`;
+
+  try {
+    cmp = C06.compareElimination({ preset, eps, precision });
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  const maxStep = Math.max(cmp.noPivot.steps.length, cmp.withPivot.steps.length) - 1;
+  $("stepSlider").max = String(maxStep);
+  stepIdx = jumpToEnd ? maxStep : Math.min(stepIdx, maxStep);
+  $("stepSlider").value = String(stepIdx);
+  renderState();
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar etapas";
+}
+
+$("play").onclick = () => {
+  if (!cmp) return;
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  const maxStep = Number($("stepSlider").max);
+  if (!animPaused || stepIdx >= maxStep) stepIdx = 0;
+  let last = performance.now();
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    if (now - last >= 650) {
+      last = now;
+      stepIdx++;
+      $("stepSlider").value = String(stepIdx);
+      renderState();
+      if (stepIdx >= maxStep) {
+        stopAnim();
+        return;
+      }
+    }
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("stepSlider").oninput = () => { stopAnim(); stepIdx = Number($("stepSlider").value); renderState(); };
+for (const id of ["presetSelect", "expSlider", "precSelect"]) {
+  $(id).oninput = () => { stopAnim(); recompute(true); };
+}
+$("reset").onclick = () => {
+  stopAnim();
+  $("presetSelect").value = "tiny2x2";
+  $("expSlider").value = "-7";
+  $("precSelect").value = "f32";
+  recompute(true);
+};
+
+new ResizeObserver(renderState).observe(errorCanvas);
+recompute(true);
+</script>
+</html>
