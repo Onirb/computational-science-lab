@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C05 · Gradiente e derivada direcional · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="c04.html">← C04</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Qual caminho é mais íngreme neste terreno?</h1>
+<p>Gire uma direção u(θ) sobre o mapa de curvas de nível de uma superfície quadrática analítica. Compare o corte vertical e a inclinação local D<sub>u</sub>z = ∇z · u com a direção do gradiente e a tangente à curva de nível.</p>
+
+<div class="stats">
+  <div><span>Cota z(x₀, y₀)</span><b id="statZ"></b></div>
+  <div><span>Inclinação D<sub>u</sub>z = ∇z · u</span><b id="statDu" class="gold"></b></div>
+  <div><span>Norma ||∇z||</span><b id="statNorm" class="mint"></b></div>
+  <div><span>Ângulo entre u e ∇z</span><b id="statAng"></b></div>
+</div>
+
+<div class="grid grid-1-11">
+  <section class="panel" aria-label="Mapa de curvas de nível">
+    <div class="row">
+      <h2>Curvas de nível, gradiente e direção u</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">→ ∇z</span>
+        <span class="gold">→ u(θ)</span>
+        <span class="coral">┄ Tangente</span>
+      </div>
+    </div>
+    <canvas id="contourCanvas" class="canvas-tall" role="img" aria-label="Mapa de curvas de nível da superfície com vetores gradiente, direção escolhida e tangente à curva de nível."></canvas>
+    <small id="contourCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Corte vertical na direção u">
+    <div class="row">
+      <h2>Corte vertical z(x₀ + s u) e tangente</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Perfil z(s)</span>
+        <span class="gold">━ Inclinação D<sub>u</sub>z</span>
+      </div>
+    </div>
+    <canvas id="profileCanvas" class="canvas-tall" role="img" aria-label="Perfil de elevação ao longo da direção escolhida e reta tangente no ponto central."></canvas>
+    <small id="profileCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar giro</button>
+  <output id="thetaOut"></output>
+  <input type="range" id="thetaSlider" min="0" max="360" step="any" value="0" aria-label="Ângulo em graus">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<section class="panel" aria-label="Parâmetros da superfície e ponto">
+  <div class="row">
+    <h2>Superfície analítica e ponto (x₀, y₀)</h2>
+  </div>
+
+  <div class="controls controls-3">
+    <label class="field">Superfície quadrática
+      <select id="surfaceSelect">
+        <option value="hill">Colina elíptica</option>
+        <option value="ridge">Crista inclinada</option>
+        <option value="saddle">Sela quadrática</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>Ponto (x₀, y₀)</span>
+      <div class="inline">
+        <input type="number" id="inputX0" min="-2.5" max="2.5" step="0.1" value="1.2" aria-label="Coordenada x0">
+        <input type="number" id="inputY0" min="-2.5" max="2.5" step="0.1" value="0.8" aria-label="Coordenada y0">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inputDeg">Direção θ (graus)</label>
+      <input type="number" id="inputDeg" min="-360" max="720" step="1" value="0" aria-label="Ângulo em graus">
+    </div>
+  </div>
+
+  <div class="presets">
+    <button type="button" id="btnGrad">Máxima subida (∇z)</button>
+    <button type="button" id="btnTangent">Curva de nível (0)</button>
+    <button type="button" id="btnDescent">Máxima descida (−∇z)</button>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Conferência numérica">
+  <div class="row">
+    <h2>Conferência: produto escalar ∇z · u vs. diferença finita direcional</h2>
+    <small id="fdNote"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Grandeza</th>
+          <th>Expressão analítica</th>
+          <th>Valor</th>
+        </tr>
+      </thead>
+      <tbody id="gradBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Ortogonalidade entre gradiente e curvas de nível</summary>
+  <p>A derivada direcional vale D<sub>u</sub>z = ∇z · u = ||∇z|| cos(φ), onde φ é o ângulo entre a direção unitária u e o gradiente ∇z. A subida é máxima quando u aponta na direção do gradiente (φ = 0°, D<sub>u</sub>z = ||∇z||), máxima descida quando φ = 180° (D<sub>u</sub>z = −||∇z||) e nula ao longo da tangente à curva de nível (φ = 90°).</p>
+  <p>Referência didática: <a href="https://ocw.mit.edu/courses/18-02sc-multivariable-calculus-fall-2010/resources/lecture-videos/">MIT OCW 18.02SC · Sessões 25 e 38 (Gradiente e derivada direcional)</a>.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>As três superfícies (<code>hill</code>, <code>ridge</code> e <code>saddle</code>) são quadráticas sintéticas suaves. Se o gradiente for nulo, a derivada direcional será zero em todas as direções e não haverá uma direção única de subida máxima.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c05.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const contourCanvas = $("contourCanvas");
+const profileCanvas = $("profileCanvas");
+const { sizeCanvas, drawArrow } = LabUI;
+const fmt = (v, d = 4) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let lastEval = null;
+let animFrame = 0;
+let animPaused = false;
+
+function drawContour(ev) {
+  const { ctx, w, h } = sizeCanvas(contourCanvas);
+  const pad = { l: 38, r: 18, t: 18, b: 28 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+  const dom = 3; // [-3, 3]
+  const surf = C05.SURFACES[ev.surfaceId];
+
+  const X = (x) => pad.l + ((x + dom) / (2 * dom)) * plotW;
+  const Y = (y) => h - pad.b - ((y + dom) / (2 * dom)) * plotH;
+
+  // Elevation heatmap & level band at z0
+  const cols = 54;
+  const rows = 42;
+  const cw = plotW / cols;
+  const ch = plotH / rows;
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  const grid = [];
+  for (let r = 0; r < rows; r++) {
+    const y = dom - ((r + 0.5) / rows) * (2 * dom);
+    for (let c = 0; c < cols; c++) {
+      const x = -dom + ((c + 0.5) / cols) * (2 * dom);
+      const zv = surf.z(x, y);
+      grid.push(zv);
+      if (zv < zMin) zMin = zv;
+      if (zv > zMax) zMax = zv;
+    }
+  }
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const zv = grid[r * cols + c];
+      const t = (zv - zMin) / Math.max(zMax - zMin, 1e-6);
+      const onContour = Math.abs(zv - ev.z0) < (zMax - zMin) * 0.02;
+      if (onContour) {
+        ctx.fillStyle = "rgba(128, 226, 211, 0.35)";
+      } else {
+        const rr = Math.round(12 + t * 50);
+        const gg = Math.round(28 + t * 70);
+        const bb = Math.round(48 + t * 48);
+        ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+      }
+      ctx.fillRect(pad.l + c * cw, pad.t + r * ch, cw + 0.8, ch + 0.8);
+    }
+  }
+
+  // Cut line along u(theta)
+  ctx.strokeStyle = "rgba(255, 209, 140, 0.45)";
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(X(ev.x0 - 2 * ev.u.ux), Y(ev.y0 - 2 * ev.u.uy));
+  ctx.lineTo(X(ev.x0 + 2 * ev.u.ux), Y(ev.y0 + 2 * ev.u.uy));
+  ctx.stroke();
+
+  // Tangent line to level curve
+  if (ev.grad.norm > 1e-6) {
+    const tx = Math.cos(ev.tangentAngle);
+    const ty = Math.sin(ev.tangentAngle);
+    ctx.strokeStyle = "#ff9e7d";
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(X(ev.x0 - 1.1 * tx), Y(ev.y0 - 1.1 * ty));
+    ctx.lineTo(X(ev.x0 + 1.1 * tx), Y(ev.y0 + 1.1 * ty));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Gradient vector (normalized for display length + proportional up to 1.4)
+  const px = X(ev.x0);
+  const py = Y(ev.y0);
+  if (ev.grad.norm > 1e-6) {
+    const gScale = Math.min(1.4, 0.45 * ev.grad.norm) / ev.grad.norm;
+    drawArrow(ctx, px, py, X(ev.x0 + ev.grad.gx * gScale), Y(ev.y0 + ev.grad.gy * gScale), "#80e2d3");
+  }
+  drawArrow(ctx, px, py, X(ev.x0 + ev.u.ux * 0.95), Y(ev.y0 + ev.u.uy * 0.95), "#ffd18c");
+
+  ctx.fillStyle = "#f6f4ec";
+  ctx.beginPath();
+  ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawProfile(ev) {
+  const { ctx, w, h } = sizeCanvas(profileCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const zs = ev.profile.map((p) => p.z);
+  let yMin = Math.min(...zs);
+  let yMax = Math.max(...zs);
+  const yPad = Math.max((yMax - yMin) * 0.16, 0.6);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (s) => pad.l + ((s + 2) / 4) * (w - pad.l - pad.r);
+  const Y = (z) => h - pad.b - ((z - yMin) / (yMax - yMin)) * (h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(X(0), pad.t);
+  ctx.lineTo(X(0), h - pad.b);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (const sv of [-2, -1, 0, 1, 2]) {
+    ctx.fillText(String(sv), X(sv), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(yMax.toFixed(1), pad.l - 6, pad.t + 8);
+  ctx.fillText(yMin.toFixed(1), pad.l - 6, h - pad.b);
+
+  // Elevation profile
+  ctx.strokeStyle = "#80e2d3";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ev.profile.forEach((p, i) => {
+    const px = X(p.s);
+    const py = Y(p.z);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+
+  // Tangent segment at s = 0
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(X(-1.1), Y(ev.z0 - 1.1 * ev.directionalAnalytic));
+  ctx.lineTo(X(1.1), Y(ev.z0 + 1.1 * ev.directionalAnalytic));
+  ctx.stroke();
+
+  ctx.fillStyle = "#f6f4ec";
+  ctx.beginPath();
+  ctx.arc(X(0), Y(ev.z0), 4.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function render() {
+  const surfaceId = $("surfaceSelect").value;
+  const x0 = Number($("inputX0").value);
+  const y0 = Number($("inputY0").value);
+  const deg = Number($("inputDeg").value);
+  const theta = (deg * Math.PI) / 180;
+
+  let ev;
+  try {
+    ev = C05.evaluateDirectional({ surfaceId, x0, y0, theta });
+    showError("");
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  lastEval = ev;
+  const relAng = ((((ev.theta - ev.grad.angle) * 180) / Math.PI + 540) % 360) - 180;
+
+  $("thetaOut").textContent = `θ = ${fmt(deg, 1)}°`;
+  $("statZ").textContent = fmt(ev.z0, 3);
+  $("statDu").textContent = fmt(ev.directionalAnalytic, 4);
+  $("statNorm").textContent = fmt(ev.grad.norm, 4);
+  const stationary = ev.grad.norm <= 1e-6;
+  $("statAng").textContent = stationary ? "Indefinido" : `${fmt(Math.abs(relAng), 1)}°`;
+  for (const id of ["btnGrad", "btnTangent", "btnDescent"]) $(id).disabled = stationary;
+
+  $("contourCaption").textContent = `∇z = (${fmt(ev.grad.gx, 3)}, ${fmt(ev.grad.gy, 3)}) · u = (${fmt(ev.u.ux, 3)}, ${fmt(ev.u.uy, 3)})`;
+  $("profileCaption").textContent = `Em s = 0: inclinação D_u z = ${fmt(ev.directionalAnalytic, 4)}`;
+  $("fdNote").textContent = `Erro |∇z·u − diff. finita| = ${ev.diffError.toExponential(2)}`;
+
+  $("gradBody").innerHTML = `
+    <tr><td>Gradiente ∇z</td><td>(∂z/∂x, ∂z/∂y)</td><td class="num mint">(${fmt(ev.grad.gx, 5)}, ${fmt(ev.grad.gy, 5)})</td></tr>
+    <tr><td>Produto escalar ∇z · u</td><td>g<sub>x</sub> cos θ + g<sub>y</sub> sen θ</td><td class="num gold">${fmt(ev.directionalAnalytic, 6)}</td></tr>
+    <tr><td>Diferença finita direcional</td><td>[z(p + εu) − z(p − εu)] / (2ε)</td><td class="num">${fmt(ev.directionalFiniteDiff, 6)}</td></tr>
+  `;
+
+  drawContour(ev);
+  drawProfile(ev);
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar giro";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  let deg = Number($("inputDeg").value);
+  if (!Number.isFinite(deg)) deg = 0;
+  let last = performance.now();
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    const dt = (now - last) / 1000;
+    last = now;
+    deg = (deg + dt * 55) % 360;
+    $("inputDeg").value = deg.toFixed(1);
+    $("thetaSlider").value = String(Math.round(deg));
+    render();
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("thetaSlider").oninput = () => {
+  stopAnim();
+  $("inputDeg").value = $("thetaSlider").value;
+  render();
+};
+$("inputDeg").oninput = () => {
+  stopAnim();
+  const v = Number($("inputDeg").value);
+  if (Number.isFinite(v)) $("thetaSlider").value = String(Math.round(((v % 360) + 360) % 360));
+  render();
+};
+for (const id of ["surfaceSelect", "inputX0", "inputY0"]) {
+  $(id).oninput = render;
+}
+
+function setAngleRad(rad) {
+  stopAnim();
+  const deg = ((rad * 180) / Math.PI + 360) % 360;
+  $("inputDeg").value = deg.toFixed(8);
+  $("thetaSlider").value = String(Math.round(deg));
+  render();
+}
+
+$("btnGrad").onclick = () => lastEval && setAngleRad(lastEval.grad.angle);
+$("btnTangent").onclick = () => lastEval && setAngleRad(lastEval.tangentAngle);
+$("btnDescent").onclick = () => lastEval && setAngleRad(lastEval.grad.angle + Math.PI);
+$("reset").onclick = () => {
+  stopAnim();
+  $("surfaceSelect").value = "hill";
+  $("inputX0").value = "1.2";
+  $("inputY0").value = "0.8";
+  $("inputDeg").value = "0";
+  $("thetaSlider").value = "0";
+  render();
+};
+
+new ResizeObserver(render).observe(contourCanvas);
+render();
+</script>
+</html>
