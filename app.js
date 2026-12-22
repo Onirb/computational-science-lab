@@ -13,7 +13,10 @@ function canvas(id){
  return {c,W,H,line,dot,label}
 }
 function sky(v){
- const {c,W,H,line,dot}=canvas('sky'),r=Math.min(W/2-16,H/2-26),co=Math.cos(m.w),si=Math.sin(m.w);
+ const {c,W,H,line,dot}=canvas('sky');
+ if(W<40||H<40)return;
+ const r=Math.max(0,Math.min(W/2-16,H/2-26)),co=Math.cos(m.w),si=Math.sin(m.w);
+ if(r<2)return;
  const cx=W/2,cy=H/2,bx=cx+r*m.e*co,by=cy-r*m.e*si;
  c.beginPath();c.ellipse(cx,cy,r,r*Math.sqrt(1-m.e*m.e),-m.w,0,tau);c.strokeStyle='#64829f';c.lineWidth=1.4;c.stroke();
  const pos=u=>[bx+r*u.x,by-r*u.y];
@@ -122,3 +125,4 @@ $('files').onchange=async event=>{
  event.target.value='';
 };
 reset();new ResizeObserver(draw).observe($('chart'));
+
