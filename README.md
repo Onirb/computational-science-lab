@@ -32,6 +32,18 @@ Compare a órbita circular com uma de excentricidade 0,90. Acompanhe as tangente
 
 **[Executar C04 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c04.html)** · [Código](experiments/c/c04.js) · [Testes](tests/c04.test.mjs)
 
+### C05 · Derivada direcional e vetor gradiente
+
+Gire a direção de caminhada em uma colina. Compare a inclinação máxima com a inclinação na direção tangente à curva de nível.
+
+**[Executar C05 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c05.html)** · [Código](experiments/c/c05.js) · [Testes](tests/c05.test.mjs)
+
+### C06 · Eliminação de Gauss e pivoteamento parcial
+
+Compare a eliminação com e sem troca de linhas. Varie a precisão e observe como um pivô pequeno pode afetar a solução e o resíduo.
+
+**[Executar C06 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c06.html)** · [Código](experiments/c/c06.js) · [Testes](tests/c06.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
