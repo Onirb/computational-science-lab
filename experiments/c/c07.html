@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C07 · Interpolação polinomial · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="c06.html">← C06</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Dois polinômios interpoladores podem descrever a mesma curva?</h1>
+<p>Adicione ou edite nós distintos e compare três formas de construir o interpolador: bases de Lagrange, diferenças divididas de Newton e sistema linear de Vandermonde. Clique no gráfico à esquerda para inserir novos nós.</p>
+
+<div class="stats">
+  <div><span>Nós / Grau do polinômio</span><b id="statNodes"></b></div>
+  <div><span>Erro máx. nos nós</span><b id="statNodeErr" class="mint"></b></div>
+  <div><span>Dif. máx. Lagrange vs. Newton</span><b id="statDiffLN" class="gold"></b></div>
+  <div><span>Erro máx. vs. f(x) na grade</span><b id="statTargetErr" class="coral"></b></div>
+</div>
+
+<div class="grid grid-125">
+  <section class="panel" aria-label="Curva interpoladora e nós">
+    <div class="row">
+      <h2>Função alvo e polinômio P(x)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">┄ f(x) conhecida</span>
+        <span class="gold">━ P(x)</span>
+        <span class="coral">● Nós</span>
+      </div>
+    </div>
+    <canvas id="interpCanvas" role="img" aria-label="Gráfico comparando a função conhecida e o polinômio interpolador nos nós e entre eles."></canvas>
+    <small id="interpCaption">Clique sobre o gráfico para adicionar um nó sobre a curva ou ajuste manualmente abaixo.</small>
+  </section>
+
+  <section class="panel" aria-label="Bases de Lagrange ou erro na grade">
+    <div class="row">
+      <h2 id="subTitle">Bases de Lagrange ℓ<sub>j</sub>(x)</h2>
+      <select id="subMode" aria-label="Modo do segundo gráfico">
+        <option value="basis">Bases de Lagrange ℓ_j(x)</option>
+        <option value="error">Erro |P(x) − f(x)| na grade</option>
+      </select>
+    </div>
+    <canvas id="basisCanvas" role="img" aria-label="Polinômios de base de Lagrange ou erro pontual de interpolação na grade independente."></canvas>
+    <small id="basisCaption"></small>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Controles de interpolação">
+  <div class="controls">
+    <label class="field">Função conhecida
+      <select id="fnSelect">
+        <option value="sine">f(x) = sen(x) em [−3, 3]</option>
+        <option value="runge">f(x) = 1 / (1 + 25x²) · Runge</option>
+        <option value="cubic">f(x) = x³ − 2x em [−2, 2]</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <label for="countSlider">Nós iniciais = <output id="countOut">5</output></label>
+      <input type="range" id="countSlider" min="2" max="11" step="1" value="5" aria-label="Quantidade de nós">
+    </div>
+
+    <div class="field">
+      <span>Adicionar nó manual (x, y)</span>
+      <div class="inline">
+        <input type="number" id="newX" step="0.2" value="0.3" aria-label="Abscissa x do novo nó">
+        <input type="number" id="newY" step="0.2" value="0.3" aria-label="Ordenada y do novo nó">
+        <button type="button" id="addNodeBtn" class="btn-primary">Adicionar</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Ações</span>
+      <div class="inline">
+        <button type="button" id="popBtn">Remover último</button>
+        <button type="button" id="reset">Restaurar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid grid-125" style="margin-top:14px">
+  <section class="panel" aria-label="Comparação dos três métodos">
+    <h2>Comparação na grade independente (120 pontos)</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Método</th><th>Dif. máx. vs. Lagrange</th><th>Erro máx. nos nós</th></tr>
+        </thead>
+        <tbody id="methodBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Diferenças divididas de Newton">
+    <h2>Coeficientes das diferenças divididas de Newton</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Ordem k</th><th>Nó x<sub>k</sub></th><th>f[x₀, …, x<sub>k</sub>]</th></tr></thead>
+        <tbody id="newtonBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<details>
+  <summary>Por que a interpolação de Newton (C07) é diferente do método de Newton para raízes (C04)?</summary>
+  <p>Apesar do mesmo nome, resolvem problemas diferentes. Em <a href="c04.html">C04</a>, o método de Newton-Raphson é um algoritmo iterativo que usa a derivada f'(x) para encontrar onde f(x) = 0. Aqui em <strong>C07</strong>, o polinômio interpolador de Newton usa diferenças divididas f[x₀,…,x<sub>k</sub>] sobre nós distintos (sem derivadas nem iterações) para construir a mesma curva polinomial única de grau ≤ n−1 que passa por todos os n pontos.</p>
+  <p>Pelo teorema da unicidade, Lagrange, Newton e o sistema linear de Vandermonde produzem exatamente o mesmo polinômio em aritmética exata; eventuais diferenças pequenas vêm do condicionamento numérico (sobretudo na matriz de Vandermonde em graus altos).</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os nós são amostrados de funções analíticas conhecidas (<code>sen(x)</code>, função de Runge e <code>x³ − 2x</code>) ou inseridos manualmente pelo usuário. Cada abscissa precisa ser distinta. O sistema de Vandermonde usa pivoteamento parcial, como no <a href="c06.html">C06</a>. Mesmo quando o polinômio passa pelos nós, o erro entre eles pode ser grande.</p>
+  <p>A implementação exige abscissas distintas e avalia interpolação polinomial global com nós equidistantes (incluindo o fenômeno de Runge em graus elevados), não contemplando splines ou nós de Chebyshev.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c07.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const interpCanvas = $("interpCanvas");
+const basisCanvas = $("basisCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 4) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let nodes = C07.sampleNodes("sine", 5);
+let lastCmp = null;
+
+function drawInterp(cmp) {
+  const { ctx, w, h } = sizeCanvas(interpCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const { xMin, xMax } = cmp.domain;
+
+  let yMin = Infinity;
+  let yMax = -Infinity;
+  for (const g of cmp.grid) {
+    yMin = Math.min(yMin, g.yL, g.yTrue);
+    yMax = Math.max(yMax, g.yL, g.yTrue);
+  }
+  const yPad = Math.max((yMax - yMin) * 0.16, 0.4);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (x) => pad.l + ((x - xMin) / Math.max(xMax - xMin, 1e-6)) * (w - pad.l - pad.r);
+  const Y = (y) => h - pad.b - ((y - yMin) / Math.max(yMax - yMin, 1e-6)) * (h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, Y(0));
+  ctx.lineTo(w - pad.r, Y(0));
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const xv = xMin + ((xMax - xMin) * i) / 4;
+    ctx.fillText(xv.toFixed(1), X(xv), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText(yMax.toFixed(2), pad.l - 6, pad.t + 8);
+  ctx.fillText(yMin.toFixed(2), pad.l - 6, h - pad.b);
+
+  // Target function f(x)
+  ctx.strokeStyle = "#80e2d3";
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  cmp.grid.forEach((g, i) => {
+    const px = X(g.x);
+    const py = Y(g.yTrue);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Interpolating polynomial P(x)
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  cmp.grid.forEach((g, i) => {
+    const px = X(g.x);
+    const py = Y(g.yL);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+
+  // Nodes
+  ctx.fillStyle = "#ff9e7d";
+  for (const p of cmp.nodes) {
+    ctx.beginPath();
+    ctx.arc(X(p.x), Y(p.y), 4.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawBasisOrError(cmp) {
+  const { ctx, w, h } = sizeCanvas(basisCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const { xMin, xMax } = cmp.domain;
+  const mode = $("subMode").value;
+  const X = (x) => pad.l + ((x - xMin) / Math.max(xMax - xMin, 1e-6)) * (w - pad.l - pad.r);
+
+  if (mode === "error") {
+    $("subTitle").textContent = "Erro |P(x) − f(x)| na grade";
+    let eMax = Math.max(...cmp.grid.map((g) => g.errTarget), 1e-6);
+    const Y = (e) => h - pad.b - (e / (eMax * 1.15)) * (h - pad.t - pad.b);
+
+    ctx.strokeStyle = "#ff9e7d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    cmp.grid.forEach((g, i) => {
+      const px = X(g.x);
+      const py = Y(g.errTarget);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(eMax.toExponential(1), pad.l - 6, pad.t + 8);
+    ctx.fillText("0", pad.l - 6, h - pad.b);
+    $("basisCaption").textContent = `Erro máximo entre os nós na grade: ${cmp.maxTargetError.toExponential(2)}.`;
+    return;
+  }
+
+  $("subTitle").textContent = "Bases de Lagrange ℓ_j(x)";
+  const Y = (v) => h - pad.b - ((v + 0.6) / 2.2) * (h - pad.t - pad.b);
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, Y(0));
+  ctx.lineTo(w - pad.r, Y(0));
+  ctx.moveTo(pad.l, Y(1));
+  ctx.lineTo(w - pad.r, Y(1));
+  ctx.stroke();
+
+  const colors = ["#80e2d3", "#ffd18c", "#ff9e7d", "#9cc5ff", "#d4a6ff", "#a5f09e"];
+  const samples = 90;
+  for (let j = 0; j < cmp.nodes.length; j++) {
+    ctx.strokeStyle = colors[j % colors.length];
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i <= samples; i++) {
+      const x = xMin + ((xMax - xMin) * i) / samples;
+      const v = Math.max(-0.6, Math.min(1.6, C07.lagrangeBasis(cmp.nodes, j, x)));
+      const px = X(x);
+      const py = Y(v);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  $("basisCaption").textContent = `Cada base ℓ_j(x) vale 1 em x_j e 0 nos demais nós.`;
+}
+
+function render() {
+  const targetId = $("fnSelect").value;
+  let cmp;
+  try {
+    cmp = C07.compareInterpolants({ nodes, targetId, gridSize: 120 });
+    showError("");
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  lastCmp = cmp;
+  $("countOut").textContent = String(nodes.length);
+  $("statNodes").textContent = `${nodes.length} nós (grau ${cmp.degree})`;
+  $("statNodeErr").textContent = cmp.maxNodeError.toExponential(2);
+  $("statDiffLN").textContent = cmp.maxDiffLN.toExponential(2);
+  $("statTargetErr").textContent = cmp.maxTargetError.toExponential(2);
+
+  $("methodBody").innerHTML = `
+    <tr><td>Lagrange</td><td class="num">0 (referência)</td><td class="num">${cmp.maxNodeError.toExponential(2)}</td></tr>
+    <tr><td>Newton (diferenças divididas)</td><td class="num">${cmp.maxDiffLN.toExponential(2)}</td><td class="num">${cmp.maxNodeError.toExponential(2)}</td></tr>
+    <tr><td>Sistema linear (Vandermonde)</td><td class="num">${cmp.maxDiffLV.toExponential(2)}</td><td class="num">${cmp.maxNodeError.toExponential(2)}</td></tr>
+  `;
+
+  $("newtonBody").innerHTML = cmp.newtonCoeffs
+    .map((c, k) => `<tr><td class="num">${k}</td><td class="num">${fmt(cmp.nodes[k].x, 3)}</td><td class="num gold">${c.toExponential(4)}</td></tr>`)
+    .join("");
+
+  drawInterp(cmp);
+  drawBasisOrError(cmp);
+}
+
+$("fnSelect").onchange = () => {
+  nodes = C07.sampleNodes($("fnSelect").value, Number($("countSlider").value));
+  render();
+};
+
+$("countSlider").oninput = () => {
+  nodes = C07.sampleNodes($("fnSelect").value, Number($("countSlider").value));
+  render();
+};
+
+$("subMode").onchange = render;
+
+$("addNodeBtn").onclick = () => {
+  const x = Number($("newX").value);
+  const y = Number($("newY").value);
+  const candidate = [...nodes, { x, y }].sort((a, b) => a.x - b.x);
+  try {
+    C07.validateNodes(candidate);
+    nodes = candidate;
+    render();
+  } catch (err) {
+    showError(err.message);
+  }
+};
+
+$("popBtn").onclick = () => {
+  if (nodes.length <= 2) {
+    showError("São necessários pelo menos 2 nós distintos para interpolar.");
+    return;
+  }
+  nodes = nodes.slice(0, -1);
+  render();
+};
+
+$("reset").onclick = () => {
+  $("fnSelect").value = "sine";
+  $("countSlider").value = "5";
+  nodes = C07.sampleNodes("sine", 5);
+  render();
+};
+
+interpCanvas.onclick = (ev) => {
+  if (!lastCmp) return;
+  const rect = interpCanvas.getBoundingClientRect();
+  const pad = { l: 46, r: 18 };
+  const px = ev.clientX - rect.left;
+  const t = (px - pad.l) / Math.max(rect.width - pad.l - pad.r, 1);
+  if (t < 0 || t > 1) return;
+  const x = lastCmp.domain.xMin + t * (lastCmp.domain.xMax - lastCmp.domain.xMin);
+  const y = C07.TARGET_FUNCTIONS[$("fnSelect").value].eval(x);
+  const candidate = [...nodes, { x, y }].sort((a, b) => a.x - b.x);
+  try {
+    C07.validateNodes(candidate);
+    nodes = candidate;
+    render();
+  } catch (err) {
+    showError(err.message);
+  }
+};
+
+new ResizeObserver(render).observe(interpCanvas);
+render();
+</script>
+</html>

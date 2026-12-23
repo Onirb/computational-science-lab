@@ -44,6 +44,12 @@ Compare a eliminação com e sem troca de linhas. Varie a precisão e observe co
 
 **[Executar C06 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c06.html)** · [Código](experiments/c/c06.js) · [Testes](tests/c06.test.mjs)
 
+### C07 · Interpolação polinomial
+
+Compare Lagrange, Newton e Vandermonde na função de Runge. Observe a diferença entre o erro nos nós e o erro nos intervalos entre eles.
+
+**[Executar C07 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c07.html)** · [Código](experiments/c/c07.js) · [Testes](tests/c07.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
