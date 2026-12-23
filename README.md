@@ -50,6 +50,12 @@ Compare Lagrange, Newton e Vandermonde na função de Runge. Observe a diferenç
 
 **[Executar C07 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c07.html)** · [Código](experiments/c/c07.js) · [Testes](tests/c07.test.mjs)
 
+### C08 · Bisseção, secante e Newton
+
+Explore um caso em que Newton alterna entre dois pontos. Depois, compare os três métodos na equação de Kepler e confira os resíduos.
+
+**[Executar C08 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c08.html)** · [Código](experiments/c/c08.js) · [Testes](tests/c08.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
