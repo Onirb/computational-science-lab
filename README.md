@@ -6,6 +6,8 @@ Este laboratório reúne experimentos que permitem mudar uma variável, observar
 
 > **English summary:** Interactive, reproducible computational experiments in astrophysics, calculus, data science, and civil engineering built in pure HTML/JS and Python with automated `node --test` verification.
 
+[Explorar o catálogo de 49 temas](https://onirb.github.io/computational-science-lab/catalogo.html) · Filtre por área e disponibilidade. O piloto Galaxy Zoo tem um painel separado.
+
 ## Experimentos disponíveis
 
 ### C01 · Integral líquida e área geométrica

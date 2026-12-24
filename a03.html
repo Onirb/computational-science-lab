@@ -1,43 +1,94 @@
 <!doctype html>
 <html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A03 · O planeta invisível</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23050508'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.5' fill='none' stroke='%239cc4ff' stroke-width='1.5' transform='rotate(-26 16 16)'/%3E%3Cpath d='M16 7l2 6.5L24.5 16 18 18.5 16 25l-2-6.5L7.5 16 14 13.5z' fill='%23e8b86d'/%3E%3C/svg%3E">
+<title>A03 · O planeta invisível · Computational Science Lab</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#08121e;color:#f8f5ee;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
-main{max-width:1150px;margin:auto;padding:20px clamp(14px,4vw,44px)}nav,.row,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
-nav{border-bottom:1px solid #293d51;padding-bottom:15px}a,.mint{color:#85e1cb}small,.muted,p{color:#b4c9db}h1{font:normal clamp(31px,4vw,46px) Georgia;margin:20px 0 4px}p{margin:4px 0 16px}button,select,::file-selector-button{padding:10px 13px;border-radius:9px;border:1px solid #476279;background:#132536;color:inherit;font:inherit;cursor:pointer}button:hover{border-color:#85e1cb}#play{background:#85e1cb;color:#061925;font-weight:650;min-width:100px}input{accent-color:#85e1cb;max-width:100%;min-width:0}
-.stats,.grid,.knobs{display:grid;gap:12px}.stats{grid-template-columns:repeat(4,1fr);margin:18px 0}.stats span{display:block;color:#b4c9db;font-size:13px}.stats b{font-size:clamp(18px,2.3vw,25px);font-weight:500}
-.grid{grid-template-columns:33% 1fr}.panel{background:#0e1d2e;border:1px solid #2c4054;border-radius:14px;padding:15px;min-width:0}
-h2{font-size:15px;font-weight:600;margin:0}canvas{display:block;width:100%;height:276px}#chart{height:310px;cursor:crosshair;touch-action:pan-y}
-#clock{flex:1 1 170px}.bar{margin:14px 0}output,.stats,#eq{font-variant-numeric:tabular-nums}#clockText{min-width:103px}
-.knobs{grid-template-columns:repeat(3,1fr)}label input[type=range]{width:100%;margin:10px 0}#eq{font:18px/1.6 Georgia;color:#ffcf88;margin:12px 0}
-details{border-top:1px solid #304559;margin:16px 0;padding:12px 0}summary{cursor:pointer;color:#85e1cb}details p{max-width:85ch;margin-top:12px}.gold{color:#ffcf88}#status{font-size:14px}#files{max-width:100%}
-@media(max-width:730px){.grid,.knobs{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#sky{height:185px}.panel{padding:11px}#chart{height:270px}#clock{order:4;flex-basis:100%}}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:#f5f1e8;font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark;
+  background-color:#050508;
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -8%,rgba(120,145,220,.10),transparent 65%),
+    radial-gradient(circle at 86% 12%,rgba(232,184,109,.055),transparent 38%),
+    radial-gradient(1px 1px at 28px 42px,rgba(245,241,232,.24),transparent),
+    radial-gradient(1px 1px at 142px 88px,rgba(156,196,255,.20),transparent),
+    radial-gradient(1.5px 1.5px at 228px 164px,rgba(245,241,232,.18),transparent);
+  background-size:100% 100%,100% 100%,290px 290px,340px 340px,410px 410px;
+}
+main{max-width:1120px;margin:auto;padding:22px clamp(14px,4vw,44px) 52px}
+nav,.row,.bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+nav{border-bottom:1px solid rgba(255,255,255,.09);padding-bottom:15px;font-size:13.5px}
+nav b{color:#f5f1e8;font-weight:600;letter-spacing:-.02em}
+nav a{color:#9ba2b2;text-decoration:none}
+nav a:hover{color:#f5f1e8}
+a,.mint{color:#9cc4ff}
+small,.muted,p{color:#b8becb}
+h1{font:normal clamp(30px,4vw,45px)/1.14 Georgia,'Palatino Linotype',serif;letter-spacing:-.02em;margin:22px 0 6px;color:#f5f1e8}
+p{margin:4px 0 16px}
+button,select,::file-selector-button{padding:9px 13px;border-radius:6px;border:1px solid rgba(255,255,255,.15);background:#0e1017;color:inherit;font:inherit;cursor:pointer;transition:border-color .15s ease}
+button:hover,select:hover{border-color:#e8b86d}
+#play{background:#e8b86d;color:#09090d;border-color:transparent;font-weight:650;min-width:105px}
+#play:hover{background:#f2ca86}
+input{accent-color:#e8b86d;max-width:100%;min-width:0}
+.stats,.grid,.knobs{display:grid;gap:12px}
+.stats{grid-template-columns:repeat(4,1fr);margin:18px 0}
+.stats div{background:#090a0f;border:1px solid rgba(255,255,255,.085);border-top:2px solid rgba(232,184,109,.35);border-radius:6px;padding:13px 14px}
+.stats span{display:block;color:#848c9e;font-size:12.5px}
+.stats b{font-size:clamp(18px,2.2vw,23px);font-weight:550}
+.grid{grid-template-columns:33% 1fr}
+.panel{background:#0a0b10;border:1px solid rgba(255,255,255,.085);box-shadow:inset 0 1px 0 rgba(255,255,255,.03);border-radius:8px;padding:16px;min-width:0}
+h2{font-size:14.5px;font-weight:600;margin:0;color:#f5f1e8}
+canvas{display:block;width:100%;height:276px;background:#040508;border:1px solid rgba(255,255,255,.075);border-radius:6px;margin-top:8px}
+#chart{height:310px;cursor:crosshair;touch-action:pan-y}
+#clock{flex:1 1 170px}
+.bar{margin:14px 0}
+output,.stats,#eq{font-variant-numeric:tabular-nums}
+#clockText{min-width:103px;font-family:ui-monospace,'Cascadia Mono',Consolas,monospace}
+.knobs{grid-template-columns:repeat(3,1fr)}
+label input[type=range]{width:100%;margin:10px 0}
+#eq{font:18px/1.6 Georgia,serif;color:#e8b86d;margin:12px 0}
+details{border-top:1px solid rgba(255,255,255,.09);margin:16px 0;padding:12px 0}
+summary{cursor:pointer;color:#e8b86d;font-weight:500}
+details p{max-width:78ch;margin-top:12px}
+.gold{color:#e8b86d}
+#status{font-size:13.5px;color:#b8becb}
+#files{max-width:100%}
+.scenario-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 18px}
+.scenario-item{background:#0a0b10;border:1px solid rgba(255,255,255,.085);border-left:2px solid rgba(232,184,109,.55);border-radius:6px;padding:12px 14px;min-width:0}
+.scenario-item b{display:block;margin-bottom:5px;font:600 11.5px/1.3 ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#e8b86d}
+.scenario-item p{margin:0;font-size:13.5px;line-height:1.5;color:#b8becb;max-width:none}
+@media(max-width:730px){.grid,.knobs,.scenario-grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}#sky{height:185px}.panel{padding:12px}#chart{height:270px}#clock{order:4;flex-basis:100%}}
 </style>
 <main>
-<nav><b>Computational Science Lab</b><a href="index.html">A01 · Distâncias</a></nav>
+<nav><b>✦ Bruno Cerqueira · Computational Science Lab</b><a href="index.html">Início</a><a href="catalogo.html?area=A">Astrofísica</a><a href="experiments/c/c04.html">C04 · Kepler/Newton</a><a href="catalogo.html?area=E">Engenharia</a><a href="catalogo.html?area=D">Dados &amp; IA</a><a href="galaxy.html">Galaxy Zoo</a><a href="catalogo.html#A03" style="color:#e8b86d">A03 · Catálogo ↗</a></nav>
 <h1>O planeta invisível</h1>
 <p>Como o movimento de uma estrela revela a presença de um companheiro?</p>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>A maioria dos exoplanetas é invisível ao telescópio direto, mas puxa sua estrela em torno do centro de massa comum. Esse vaivém desloca as linhas espectrais por efeito Doppler em metros por segundo.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Séries temporais reais do mestrado (2021) comparando uma órbita circular quase senoidal com uma órbita elíptica inclinada e assimétrica ajustada pela equação de Kepler.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Alterne entre Estrela 1 e Estrela 2, clique em Animar, mude o eixo para Fase e deforme a excentricidade para observar como a curva de velocidade radial deixa de ser um seno puro.</p></div>
+</section>
 <div class="row"><select id="system" aria-label="Sistema"><option value="0">Estrela 1 · órbita circular</option><option value="1">Estrela 2 · órbita elíptica</option></select>
 <div id="status" role="status"></div><select id="mode" aria-label="Eixo horizontal"><option value="time">Tempo observado</option><option value="phase">Uma órbita · fase</option></select></div>
-<div class="stats"><div><span>Período</span><b id="period"></b></div><div><span>Semiamplitude K</span><b id="amp"></b></div><div><span>Excentricidade</span><b id="ecc"></b></div><div><span id="rlabel">RMS dos resíduos</span><b id="rms" class="gold"></b></div></div>
-<div class="grid">
-<div class="panel"><h2>Órbita da estrela · ampliada</h2><canvas id="sky" aria-label="Órbita vista de cima. A cruz marca o centro de massa e a seta indica a velocidade na linha de visada."></canvas><div class="row"><small>+ Centro de massa</small><small>↓ Observador</small></div><div id="vel" class="mint"></div></div>
-<div class="panel"><div class="row"><h2>Velocidade radial relativa · m/s</h2><small id="legend"></small></div><canvas id="chart" aria-label="Curva de velocidade radial e, com observações carregadas, pontos com barras de erro e resíduos."></canvas><small id="point">Selecione um instante no gráfico ou use a barra de tempo.</small></div>
-</div>
-<div class="bar"><button id="play">Animar</button><output id="clockText"></output><input type="range" min="0" max="10000" value="0" id="clock" aria-label="Tempo"><select id="speed" aria-label="Velocidade"><option value="0.5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
-<div class="panel"><div class="row"><h2>Teste outra órbita</h2><button id="reset">Restaurar ajuste</button></div>
+<div class="panel" style="margin:14px 0;border-color:rgba(232,184,109,.24)"><div class="row"><h2>Teste outra órbita</h2><button id="reset">Restaurar ajuste</button></div>
 <div class="knobs">
 <label>Período relativo · <output id="pv"></output><input id="p" type="range" min="80" max="120" step=".1" value="100"></label>
 <label>Excentricidade · <output id="ev"></output><input id="e" type="range" min="0" max=".9" step=".001"></label>
 <label>Giro da órbita · <output id="wv"></output><input id="w" type="range" min="-180" max="180" value="0"></label>
 </div><div id="eq"></div><small id="angles"></small></div>
+<div class="grid">
+<div class="panel"><h2>Órbita da estrela · ampliada</h2><canvas id="sky" aria-label="Órbita vista de cima. A cruz marca o centro de massa e a seta indica a velocidade na linha de visada."></canvas><div class="row"><small>+ Centro de massa</small><small>↓ Observador</small></div><div id="vel" class="mint"></div></div>
+<div class="panel"><div class="row"><h2>Velocidade radial relativa · m/s</h2><small id="legend"></small></div><canvas id="chart" aria-label="Curva de velocidade radial e, com observações carregadas, pontos com barras de erro e resíduos."></canvas><small id="point">Selecione um instante no gráfico ou use a barra de tempo.</small></div>
+</div>
+<div class="bar"><button id="play">Animar</button><output id="clockText"></output><input type="range" min="0" max="10000" value="0" id="clock" aria-label="Tempo"><select id="speed" aria-label="Velocidade"><option value="0.5">0,5×</option><option selected value="1">1×</option><option value="2">2×</option></select></div>
+<div class="stats"><div><span>Período</span><b id="period"></b></div><div><span>Semiamplitude K</span><b id="amp"></b></div><div><span>Excentricidade</span><b id="ecc"></b></div><div><span id="rlabel">RMS dos resíduos</span><b id="rms" class="gold"></b></div></div>
 <details open><summary>Dados do mestrado · 2021</summary><p id="help"></p>
 <label>Carregar arquivo original .dat <input type="file" id="files" accept=".dat"></label><div role="status" id="message"></div>
 <p>Arquivos processados neste navegador. Não há envio de dados. A estrela é representada no plano orbital com escala espacial normalizada. A seta mostra a componente radial, positiva no afastamento. O planeta não aparece no desenho.</p></details>
 <details><summary>Como ler o ajuste e suas limitações</summary>
 <p>O relógio começa na primeira medida. O modo fase sobrepõe os ciclos pelo período escolhido, com zero na primeira data. A curva mostra a velocidade menos γ, a velocidade sistêmica ajustada. O ponto indica a previsão. Os resíduos são observação menos previsão. As barras mostram os erros informados.</p>
 <p>Os parâmetros foram estimados por mínimos quadrados ponderados pelos erros. O RMS exibido é a raiz da média dos resíduos ao quadrado, sem pesos. Os controles alteram apenas os parâmetros indicados, mantendo γ e a época de referência. Restaurar recupera o ajuste original. No caso circular, a orientação representa uma escolha de fase.</p>
-<p>O sinal periódico é compatível com movimento orbital. Este exercício de um companheiro não exclui atividade estelar ou efeitos instrumentais. As casas decimais servem à reprodução numérica.</p></details>
+<p>O sinal periódico é compatível com movimento orbital. Este exercício de um companheiro não exclui atividade estelar ou efeitos instrumentais. As casas decimais servem à reprodução numérica. Veja a auditoria do solver de Kepler em <a href="experiments/c/c04.html">C04</a>, a comparação de métodos de raízes em <a href="experiments/c/c08.html">C08</a> e os parâmetros dos ajustes em <a href="METODO.md">METODO.md</a>.</p></details>
 </main>
 <script src="models.js"></script><script src="orbit.js"></script>
 <!-- local -->
