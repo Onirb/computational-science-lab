@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C07">Catálogo</a>
     <a href="c06.html">← C06</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -19,41 +20,13 @@
 <h1>Dois polinômios interpoladores podem descrever a mesma curva?</h1>
 <p>Adicione ou edite nós distintos e compare três formas de construir o interpolador: bases de Lagrange, diferenças divididas de Newton e sistema linear de Vandermonde. Clique no gráfico à esquerda para inserir novos nós.</p>
 
-<div class="stats">
-  <div><span>Nós / Grau do polinômio</span><b id="statNodes"></b></div>
-  <div><span>Erro máx. nos nós</span><b id="statNodeErr" class="mint"></b></div>
-  <div><span>Dif. máx. Lagrange vs. Newton</span><b id="statDiffLN" class="gold"></b></div>
-  <div><span>Erro máx. vs. f(x) na grade</span><b id="statTargetErr" class="coral"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Lagrange, Newton e Vandermonde escrevem o mesmo polinômio interpolador de formas distintas, mas adicionar nós equidistantes em funções íngremes provoca oscilações severas nas bordas.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Confronto entre 3 implementações Scilab de 2014 em nós distintos e na função clássica de Runge 1/(1 + 25x²).</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Escolha a função de Runge, eleve a quantidade de nós até 11 e observe o erro |P − f| crescer nas bordas tanto na simulação quanto no gráfico.</p></div>
+</section>
 
-<div class="grid grid-125">
-  <section class="panel" aria-label="Curva interpoladora e nós">
-    <div class="row">
-      <h2>Função alvo e polinômio P(x)</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="mint">┄ f(x) conhecida</span>
-        <span class="gold">━ P(x)</span>
-        <span class="coral">● Nós</span>
-      </div>
-    </div>
-    <canvas id="interpCanvas" role="img" aria-label="Gráfico comparando a função conhecida e o polinômio interpolador nos nós e entre eles."></canvas>
-    <small id="interpCaption">Clique sobre o gráfico para adicionar um nó sobre a curva ou ajuste manualmente abaixo.</small>
-  </section>
-
-  <section class="panel" aria-label="Bases de Lagrange ou erro na grade">
-    <div class="row">
-      <h2 id="subTitle">Bases de Lagrange ℓ<sub>j</sub>(x)</h2>
-      <select id="subMode" aria-label="Modo do segundo gráfico">
-        <option value="basis">Bases de Lagrange ℓ_j(x)</option>
-        <option value="error">Erro |P(x) − f(x)| na grade</option>
-      </select>
-    </div>
-    <canvas id="basisCanvas" role="img" aria-label="Polinômios de base de Lagrange ou erro pontual de interpolação na grade independente."></canvas>
-    <small id="basisCaption"></small>
-  </section>
-</div>
-
-<section class="panel" style="margin-top:14px" aria-label="Controles de interpolação">
+<section class="panel controls-panel" aria-label="Controles de interpolação">
   <div class="controls">
     <label class="field">Função conhecida
       <select id="fnSelect">
@@ -88,6 +61,58 @@
 
   <div id="errorBox" class="alert" role="alert" hidden></div>
 </section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Polinômio interpolador e bases de Lagrange ao vivo</h2>
+    <small id="simStatus" class="mono mint">Um ponto de prova percorre os nós e mostra a soma ponderada Σ y_i L_i(x)</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Polinômio interpolador e bases de Lagrange ao vivo. Um ponto de prova percorre os nós e mostra a soma ponderada Σ y_i L_i(x)."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">Aumente o número de nós sobre a função de Runge (1/(1+25x²)) para assistir às bordas oscilarem mesmo passando por todos os pontos.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Nós / Grau do polinômio</span><b id="statNodes"></b></div>
+  <div><span>Erro máx. nos nós</span><b id="statNodeErr" class="mint"></b></div>
+  <div><span>Dif. máx. Lagrange vs. Newton</span><b id="statDiffLN" class="gold"></b></div>
+  <div><span>Erro máx. vs. f(x) na grade</span><b id="statTargetErr" class="coral"></b></div>
+</div>
+
+<div class="grid grid-125">
+  <section class="panel" aria-label="Curva interpoladora e nós">
+    <div class="row">
+      <h2>Função alvo e polinômio P(x)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">┄ f(x) conhecida</span>
+        <span class="gold">━ P(x)</span>
+        <span class="coral">● Nós</span>
+      </div>
+    </div>
+    <canvas id="interpCanvas" role="img" aria-label="Gráfico comparando a função conhecida e o polinômio interpolador nos nós e entre eles."></canvas>
+    <small id="interpCaption">Clique sobre o gráfico para adicionar um nó sobre a curva ou ajuste manualmente abaixo.</small>
+  </section>
+
+  <section class="panel" aria-label="Bases de Lagrange ou erro na grade">
+    <div class="row">
+      <h2 id="subTitle">Bases de Lagrange ℓ<sub>j</sub>(x)</h2>
+      <select id="subMode" aria-label="Modo do segundo gráfico">
+        <option value="basis">Bases de Lagrange ℓ_j(x)</option>
+        <option value="error">Erro |P(x) − f(x)| na grade</option>
+      </select>
+    </div>
+    <canvas id="basisCanvas" role="img" aria-label="Polinômios de base de Lagrange ou erro pontual de interpolação na grade independente."></canvas>
+    <small id="basisCaption"></small>
+  </section>
+</div>
 
 <div class="grid grid-125" style="margin-top:14px">
   <section class="panel" aria-label="Comparação dos três métodos">
@@ -127,6 +152,7 @@
 
 <script src="../../assets/lab-ui.js"></script>
 <script src="c07.js"></script>
+<script src="calc-sim.js"></script>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -138,6 +164,7 @@ const showError = (msg) => LabUI.showError($("errorBox"), msg);
 
 let nodes = C07.sampleNodes("sine", 5);
 let lastCmp = null;
+let simulation;
 
 function drawInterp(cmp) {
   const { ctx, w, h } = sizeCanvas(interpCanvas);
@@ -284,6 +311,7 @@ function render() {
   }
 
   lastCmp = cmp;
+  simulation?.renderOnce();
   $("countOut").textContent = String(nodes.length);
   $("statNodes").textContent = `${nodes.length} nós (grau ${cmp.degree})`;
   $("statNodeErr").textContent = cmp.maxNodeError.toExponential(2);
@@ -366,5 +394,6 @@ interpCanvas.onclick = (ev) => {
 
 new ResizeObserver(render).observe(interpCanvas);
 render();
+simulation = CalcSim.mount("c07", () => ({ nodes, cmp: lastCmp, target: C07.TARGET_FUNCTIONS[$("fnSelect").value] }));
 </script>
 </html>

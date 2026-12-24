@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C03">Catálogo</a>
     <a href="c02.html">← C02</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -19,12 +20,47 @@
 <h1>Por quais caminhos um parâmetro altera a perda?</h1>
 <p>Um único parâmetro t move simultaneamente x(t) e y(t). Acompanhe as duas parcelas da regra da cadeia avançando em paralelo, veja quando têm sinais opostos e se cancelam e altere o peso de y².</p>
 
-<div class="stats">
-  <div><span>Perda L(x, y)</span><b id="statLoss"></b></div>
-  <div><span>Caminho via x · (∂L/∂x)(dx/dt)</span><b id="statContribX" class="mint"></b></div>
-  <div><span>Caminho via y · (∂L/∂y)(dy/dt)</span><b id="statContribY" class="coral"></b></div>
-  <div><span>Derivada total dL/dt</span><b id="statTotal" class="gold"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Quando uma variável afeta a perda por dois caminhos acoplados, derivadas parciais isoladas podem se cancelar ou somar de forma inesperada.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Demonstração geométrica da regra da cadeia sobre a trajetória (cos t, sen t) com comparação direta por diferenças finitas.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Alterne o modo de perda, varie o peso w_y e anime o parâmetro t para observar as parcelas ∂L/∂x·dx/dt e ∂L/∂y·dy/dt ao longo do tempo.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros da regra da cadeia">
+  <div class="row">
+    <h2>Trajetória e pesos de L(x, y) = x² + w<sub>y</sub> y²</h2>
+    <span id="cancelBadge" class="badge"></span>
+  </div>
+
+  <div class="controls controls-3">
+    <label class="field">Trajetória (x(t), y(t))
+      <select id="modeSelect">
+        <option value="circle">x = cos(t), y = sen(t)</option>
+        <option value="lissajous">x = cos(t), y = sen(2t)</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <label for="inputT">Parâmetro t (rad)</label>
+      <input type="number" id="inputT" step="0.05" value="0.7854" aria-label="Parâmetro t em radianos">
+    </div>
+
+    <div class="field">
+      <label for="inputWy">Peso de y² (w<sub>y</sub> = <output id="wyOut">1,00</output>)</label>
+      <div class="inline">
+        <input type="range" id="rangeWy" min="0.2" max="3" step="0.05" value="1" aria-label="Deslizador de peso wy">
+        <input type="number" id="inputWy" min="-10" max="10" step="0.1" value="1" aria-label="Peso wy">
+      </div>
+    </div>
+  </div>
+
+  <div class="presets">
+    <button type="button" id="presetCancel">Cancelamento exato (w_y = 1)</button>
+    <button type="button" id="presetAsym">Peso maior em y² (w_y = 2,5)</button>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
 
 <div class="grid grid-1-12">
   <section class="panel" aria-label="Plano xy e curvas de nível">
@@ -61,41 +97,12 @@
   <button type="button" id="reset">Restaurar</button>
 </div>
 
-<section class="panel" aria-label="Parâmetros da regra da cadeia">
-  <div class="row">
-    <h2>Trajetória e pesos de L(x, y) = x² + w<sub>y</sub> y²</h2>
-    <span id="cancelBadge" class="badge"></span>
-  </div>
-
-  <div class="controls controls-3">
-    <label class="field">Trajetória (x(t), y(t))
-      <select id="modeSelect">
-        <option value="circle">x = cos(t), y = sen(t)</option>
-        <option value="lissajous">x = cos(t), y = sen(2t)</option>
-      </select>
-    </label>
-
-    <div class="field">
-      <label for="inputT">Parâmetro t (rad)</label>
-      <input type="number" id="inputT" step="0.05" value="0.7854" aria-label="Parâmetro t em radianos">
-    </div>
-
-    <div class="field">
-      <label for="inputWy">Peso de y² (w<sub>y</sub> = <output id="wyOut">1,00</output>)</label>
-      <div class="inline">
-        <input type="range" id="rangeWy" min="0.2" max="3" step="0.05" value="1" aria-label="Deslizador de peso wy">
-        <input type="number" id="inputWy" min="-10" max="10" step="0.1" value="1" aria-label="Peso wy">
-      </div>
-    </div>
-  </div>
-
-  <div class="presets">
-    <button type="button" id="presetCancel">Cancelamento exato (w_y = 1)</button>
-    <button type="button" id="presetAsym">Peso maior em y² (w_y = 2,5)</button>
-  </div>
-
-  <div id="errorBox" class="alert" role="alert" hidden></div>
-</section>
+<div class="stats">
+  <div><span>Perda L(x, y)</span><b id="statLoss"></b></div>
+  <div><span>Caminho via x · (∂L/∂x)(dx/dt)</span><b id="statContribX" class="mint"></b></div>
+  <div><span>Caminho via y · (∂L/∂y)(dy/dt)</span><b id="statContribY" class="coral"></b></div>
+  <div><span>Derivada total dL/dt</span><b id="statTotal" class="gold"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Decomposição da regra da cadeia">
   <div class="row">

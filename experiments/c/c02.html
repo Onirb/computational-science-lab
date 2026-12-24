@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C02">Catálogo</a>
     <a href="c01.html">← C01</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -19,48 +20,13 @@
 <h1>Por que o gradiente descendente às vezes diverge?</h1>
 <p>Ajuste uma reta aos pontos sintéticos fixos. Compare a trajetória das iterações na superfície do erro MSE com a solução de mínimos quadrados e veja como o passo α e a escala da variável x controlam a estabilidade.</p>
 
-<div class="stats">
-  <div><span>Iteração / Estado</span><b id="statIter"></b></div>
-  <div><span>Erro MSE atual (vs. ótimo)</span><b id="statLoss" class="gold"></b></div>
-  <div><span>Parâmetros (b, w)</span><b id="statParams"></b></div>
-  <div><span>Limite α<sub>máx</sub> = 2 / λ<sub>máx</sub></span><b id="statAlphaMax" class="mint"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>A taxa de aprendizado α controla a estabilidade do gradiente descendente: grande demais faz o erro oscilar e divergir; pequena demais mal sai do ponto inicial.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Ajuste linear por mínimos quadrados sobre 12 pontos sintéticos, com checagem analítica contra o limiar exato α_máx = 2/λ_máx e solução OLS.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Suba α além do limiar crítico ou altere a escala dos dados e anime as iterações para ver a trajetória no contorno MSE.</p></div>
+</section>
 
-<div class="grid grid-11">
-  <section class="panel" aria-label="Nuvem de pontos e resíduos">
-    <div class="row">
-      <h2>Nuvem de pontos e resíduos</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="gold">━ Reta atual</span>
-        <span class="mint">┄ Mínimos quadrados</span>
-        <span class="coral">│ Resíduos</span>
-      </div>
-    </div>
-    <canvas id="scatterCanvas" class="canvas-tall" role="img" aria-label="Pontos sintéticos, reta atual do gradiente descendente, resíduos verticais e reta de mínimos quadrados."></canvas>
-    <small id="scatterCaption"></small>
-  </section>
-
-  <section class="panel" aria-label="Superfície do erro MSE e trajetória">
-    <div class="row">
-      <h2>Superfície do erro MSE(b, w)</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="gold">● Trajetória</span>
-        <span class="mint">✕ Ótimo OLS</span>
-      </div>
-    </div>
-    <canvas id="contourCanvas" class="canvas-tall" role="img" aria-label="Mapa de contornos da função de erro MSE em função do intercepto b e da inclinação w com a trajetória das iterações."></canvas>
-    <small id="contourCaption"></small>
-  </section>
-</div>
-
-<div class="bar">
-  <button type="button" id="play">Animar iterações</button>
-  <output id="iterOut"></output>
-  <input type="range" id="iterSlider" min="0" max="50" value="50" aria-label="Iteração exibida">
-  <button type="button" id="reset">Restaurar</button>
-</div>
-
-<section class="panel" aria-label="Parâmetros do gradiente descendente">
+<section class="panel controls-panel" aria-label="Parâmetros do gradiente descendente">
   <div class="row">
     <h2>Passo α e escala da variável x</h2>
     <span id="stabilityBadge" class="badge"></span>
@@ -105,6 +71,47 @@
 
   <div id="errorBox" class="alert" role="alert" hidden></div>
 </section>
+
+<div class="grid grid-11">
+  <section class="panel" aria-label="Nuvem de pontos e resíduos">
+    <div class="row">
+      <h2>Nuvem de pontos e resíduos</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ Reta atual</span>
+        <span class="mint">┄ Mínimos quadrados</span>
+        <span class="coral">│ Resíduos</span>
+      </div>
+    </div>
+    <canvas id="scatterCanvas" class="canvas-tall" role="img" aria-label="Pontos sintéticos, reta atual do gradiente descendente, resíduos verticais e reta de mínimos quadrados."></canvas>
+    <small id="scatterCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Superfície do erro MSE e trajetória">
+    <div class="row">
+      <h2>Superfície do erro MSE(b, w)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">● Trajetória</span>
+        <span class="mint">✕ Ótimo OLS</span>
+      </div>
+    </div>
+    <canvas id="contourCanvas" class="canvas-tall" role="img" aria-label="Mapa de contornos da função de erro MSE em função do intercepto b e da inclinação w com a trajetória das iterações."></canvas>
+    <small id="contourCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar iterações</button>
+  <output id="iterOut"></output>
+  <input type="range" id="iterSlider" min="0" max="50" value="50" aria-label="Iteração exibida">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Iteração / Estado</span><b id="statIter"></b></div>
+  <div><span>Erro MSE atual (vs. ótimo)</span><b id="statLoss" class="gold"></b></div>
+  <div><span>Parâmetros (b, w)</span><b id="statParams"></b></div>
+  <div><span>Limite α<sub>máx</sub> = 2 / λ<sub>máx</sub></span><b id="statAlphaMax" class="mint"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Conferência numérica do gradiente">
   <div class="row">

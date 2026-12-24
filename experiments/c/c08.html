@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C08">Catálogo</a>
     <a href="c07.html">← C07</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -18,49 +19,13 @@
 <h1>Quando a bisseção ganha da secante e de Newton?</h1>
 <p>Sincronize um intervalo que encolhe (bisseção), uma secante e uma tangente (Newton) sob a mesma tolerância de resíduo e o mesmo limite de avaliações. Varie o ponto inicial para observar convergência rápida, ciclos, divergência ou derivada nula.</p>
 
-<div class="stats">
-  <div><span>Bisseção</span><b id="statBis" class="mint"></b></div>
-  <div><span>Secante</span><b id="statSec" class="coral"></b></div>
-  <div><span>Newton</span><b id="statNew" class="gold"></b></div>
-  <div><span>Tolerância / Limite</span><b id="statBudget"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Métodos rápidos como Newton e secante podem divergir ou ciclar sem garantia de intervalo, enquanto a bisseção é mais lenta mas robusta quando há troca de sinal.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Comparação com orçamento igual de avaliações e auditoria do erro de usar uma inclinação fixa no método da secante (2014).</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Troque o caso (incluindo Kepler excêntrico e o bug histórico), anime as avaliações e compare qual método converge primeiro.</p></div>
+</section>
 
-<div class="grid grid-12">
-  <section class="panel" aria-label="Intervalo, secante e tangente">
-    <div class="row">
-      <h2>Curva f(x) · intervalo, secante e tangente</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="mint">■ Intervalo [a<sub>k</sub>, b<sub>k</sub>]</span>
-        <span class="coral">━ Secante</span>
-        <span class="gold">━ Tangente</span>
-      </div>
-    </div>
-    <canvas id="rootCanvas" role="img" aria-label="Gráfico de f(x) mostrando o intervalo atual da bisseção, a reta secante e a reta tangente de Newton."></canvas>
-    <small id="rootCaption"></small>
-  </section>
-
-  <section class="panel" aria-label="Resíduo por avaliação">
-    <div class="row">
-      <h2>Resíduo |f(x)| vs. avaliações</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="mint">━ Bisseção</span>
-        <span class="coral">━ Secante</span>
-        <span class="gold">━ Newton</span>
-      </div>
-    </div>
-    <canvas id="residualCanvas" role="img" aria-label="Gráfico em escala logarítmica do resíduo em função do número de avaliações para os três métodos."></canvas>
-    <small id="resCaption"></small>
-  </section>
-</div>
-
-<div class="bar">
-  <button type="button" id="play">Animar passos</button>
-  <output id="stepOut"></output>
-  <input type="range" id="stepSlider" min="0" max="10" value="10" aria-label="Passo exibido">
-  <button type="button" id="reset">Restaurar</button>
-</div>
-
-<section class="panel" aria-label="Parâmetros da busca de raízes">
+<section class="panel controls-panel" aria-label="Parâmetros da busca de raízes">
   <div class="controls">
     <label class="field">Caso de estudo
       <select id="caseSelect">
@@ -112,6 +77,48 @@
 
   <div id="errorBox" class="alert" role="alert" hidden></div>
 </section>
+
+<div class="grid grid-12">
+  <section class="panel" aria-label="Intervalo, secante e tangente">
+    <div class="row">
+      <h2>Curva f(x) · intervalo, secante e tangente</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Intervalo [a<sub>k</sub>, b<sub>k</sub>]</span>
+        <span class="coral">━ Secante</span>
+        <span class="gold">━ Tangente</span>
+      </div>
+    </div>
+    <canvas id="rootCanvas" role="img" aria-label="Gráfico de f(x) mostrando o intervalo atual da bisseção, a reta secante e a reta tangente de Newton."></canvas>
+    <small id="rootCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Resíduo por avaliação">
+    <div class="row">
+      <h2>Resíduo |f(x)| vs. avaliações</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Bisseção</span>
+        <span class="coral">━ Secante</span>
+        <span class="gold">━ Newton</span>
+      </div>
+    </div>
+    <canvas id="residualCanvas" role="img" aria-label="Gráfico em escala logarítmica do resíduo em função do número de avaliações para os três métodos."></canvas>
+    <small id="resCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar passos</button>
+  <output id="stepOut"></output>
+  <input type="range" id="stepSlider" min="0" max="10" value="10" aria-label="Passo exibido">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Bisseção</span><b id="statBis" class="mint"></b></div>
+  <div><span>Secante</span><b id="statSec" class="coral"></b></div>
+  <div><span>Newton</span><b id="statNew" class="gold"></b></div>
+  <div><span>Tolerância / Limite</span><b id="statBudget"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Comparação final dos três métodos">
   <h2>Comparação com mesma tolerância e orçamento de avaliações</h2>
