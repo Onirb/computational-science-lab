@@ -8,22 +8,51 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C06">Catálogo</a>
     <a href="c05.html">← C05</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
     <a href="../../galaxy.html">Galaxy Zoo</a>
+    <a href="c07.html">C07 →</a>
   </nav>
 </header>
 
 <h1>Por que a ordem dos pivôs afeta uma solução numérica?</h1>
 <p>Anime as operações elementares da eliminação de Gauss e compare o caminho sem troca de linhas com o pivoteamento parcial quando o pivô se aproxima de zero em aritmética de precisão finita.</p>
 
-<div class="stats">
-  <div><span>Erro ||x − x*||<sub>∞</sub> sem troca</span><b id="statErrNo" class="coral"></b></div>
-  <div><span>Erro ||x − x*||<sub>∞</sub> com pivoteamento</span><b id="statErrYes" class="mint"></b></div>
-  <div><span>Resíduo ||Ax − b||<sub>∞</sub> (sem / com)</span><b id="statRes" class="gold"></b></div>
-  <div><span>Estado do sistema</span><b id="statStatus"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Sem pivoteamento parcial, dividir por um pivô muito pequeno amplifica erros de arredondamento e corrompe toda a solução de um sistema linear.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Auditoria do algoritmo de eliminação de Gauss (2014), expondo o limiar histórico 2× e a falta de checagem para pivô nulo em precisão reduzida.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Reduza a precisão para f32 ou sig4, varie ε no pivô e compare as duas curvas de erro: sem troca vs. com pivoteamento parcial.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Configuração do sistema e precisão">
+  <div class="controls controls-3">
+    <label class="field">Sistema linear
+      <select id="presetSelect">
+        <option value="tiny2x2">2×2 · pivô pequeno ε (x* = [1, 1])</option>
+        <option value="tiny3x3">3×3 · pivô pequeno ε (x* = [1, 2, −1])</option>
+        <option value="singular">2×2 · sistema singular (linhas proporcionais)</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <label for="expSlider">Tamanho do pivô ε = <output id="epsOut">10⁻⁷</output></label>
+      <input type="range" id="expSlider" min="-12" max="-1" step="1" value="-7" aria-label="Expoente de epsilon">
+    </div>
+
+    <label class="field">Precisão aritmética
+      <select id="precSelect">
+        <option value="f32" selected>Float32 (precisão simples)</option>
+        <option value="sig4">4 dígitos significativos</option>
+        <option value="sig6">6 dígitos significativos</option>
+        <option value="f64">Float64 (precisão dupla)</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
 
 <div class="grid grid-equal">
   <section class="panel" aria-label="Sem troca de linhas">
@@ -52,33 +81,12 @@
   <button type="button" id="reset">Restaurar</button>
 </div>
 
-<section class="panel" aria-label="Configuração do sistema e precisão">
-  <div class="controls controls-3">
-    <label class="field">Sistema linear
-      <select id="presetSelect">
-        <option value="tiny2x2">2×2 · pivô pequeno ε (x* = [1, 1])</option>
-        <option value="tiny3x3">3×3 · pivô pequeno ε (x* = [1, 2, −1])</option>
-        <option value="singular">2×2 · sistema singular (linhas proporcionais)</option>
-      </select>
-    </label>
-
-    <div class="field">
-      <label for="expSlider">Tamanho do pivô ε = <output id="epsOut">10⁻⁷</output></label>
-      <input type="range" id="expSlider" min="-12" max="-1" step="1" value="-7" aria-label="Expoente de epsilon">
-    </div>
-
-    <label class="field">Precisão aritmética
-      <select id="precSelect">
-        <option value="f32" selected>Float32 (precisão simples)</option>
-        <option value="sig4">4 dígitos significativos</option>
-        <option value="sig6">6 dígitos significativos</option>
-        <option value="f64">Float64 (precisão dupla)</option>
-      </select>
-    </label>
-  </div>
-
-  <div id="errorBox" class="alert" role="alert" hidden></div>
-</section>
+<div class="stats">
+  <div><span>Erro ||x − x*||<sub>∞</sub> sem troca</span><b id="statErrNo" class="coral"></b></div>
+  <div><span>Erro ||x − x*||<sub>∞</sub> com pivoteamento</span><b id="statErrYes" class="mint"></b></div>
+  <div><span>Resíduo ||Ax − b||<sub>∞</sub> (sem / com)</span><b id="statRes" class="gold"></b></div>
+  <div><span>Estado do sistema</span><b id="statStatus"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Erro em função de epsilon">
   <div class="row">

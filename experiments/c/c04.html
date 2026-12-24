@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C04">Catálogo</a>
     <a href="c03.html">← C03</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -19,48 +20,13 @@
 <h1>Quando Newton parece ter convergido cedo demais?</h1>
 <p>Resolva a equação de Kepler f(E) = E − e sen(E) − M = 0 desenhando a tangente a cada passo. Compare o teste de parada do exercício orbital de 2021 (que sobrescrevia E<sub>0</sub> antes de comparar) com Newton corrigido e com a referência por bisseção.</p>
 
-<div class="stats">
-  <div><span>Histórico 2021 (iter. 1)</span><b id="statBuggy" class="coral"></b></div>
-  <div><span>Newton corrigido</span><b id="statNewton" class="mint"></b></div>
-  <div><span>Referência (bisseção)</span><b id="statRef" class="gold"></b></div>
-  <div><span>Erro oculto |E<sub>hist</sub> − E<sub>ref</sub>|</span><b id="statHidden" class="coral"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Um critério de parada mal escrito pode encerrar o método de Newton cedo demais e devolver uma solução que ainda viola a equação de Kepler.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Auditoria real do exercício orbital de 2021, onde E₀ era sobrescrito antes do teste de convergência.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Aumente a excentricidade e até 0,9, compare o chute inicial e avance passo a passo para enxergar o resíduo real da tangente.</p></div>
+</section>
 
-<div class="grid">
-  <section class="panel" aria-label="Curva de Kepler e tangente de Newton">
-    <div class="row">
-      <h2>Curva f(E) = E − e sen(E) − M e tangentes</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="gold">━ Tangente</span>
-        <span class="coral">✕ Parada 2021</span>
-        <span class="mint">● Raiz</span>
-      </div>
-    </div>
-    <canvas id="tangentCanvas" role="img" aria-label="Curva E - e sen(E) - M com as tangentes do método de Newton e marcação do ponto de parada precoce."></canvas>
-    <small id="tangentCaption"></small>
-  </section>
-
-  <section class="panel" aria-label="Evolução da mudança e do resíduo">
-    <div class="row">
-      <h2>|ΔE| vs. resíduo |f(E)| por iteração</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="gold">━ |ΔE|</span>
-        <span class="mint">━ |f(E)|</span>
-      </div>
-    </div>
-    <canvas id="convCanvas" role="img" aria-label="Gráfico em escala logarítmica da variação entre iterações e do resíduo da equação de Kepler."></canvas>
-    <small id="convCaption"></small>
-  </section>
-</div>
-
-<div class="bar">
-  <button type="button" id="play">Animar iterações</button>
-  <output id="stepOut"></output>
-  <input type="range" id="stepSlider" min="0" max="6" value="6" aria-label="Iteração exibida">
-  <button type="button" id="reset">Restaurar</button>
-</div>
-
-<section class="panel" aria-label="Parâmetros da equação de Kepler">
+<section class="panel controls-panel" aria-label="Parâmetros da equação de Kepler">
   <div class="row">
     <h2>Excentricidade, anomalia média e critério de parada</h2>
     <span id="bugBadge" class="badge"></span>
@@ -113,6 +79,47 @@
 
   <div id="errorBox" class="alert" role="alert" hidden></div>
 </section>
+
+<div class="grid">
+  <section class="panel" aria-label="Curva de Kepler e tangente de Newton">
+    <div class="row">
+      <h2>Curva f(E) = E − e sen(E) − M e tangentes</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ Tangente</span>
+        <span class="coral">✕ Parada 2021</span>
+        <span class="mint">● Raiz</span>
+      </div>
+    </div>
+    <canvas id="tangentCanvas" role="img" aria-label="Curva E - e sen(E) - M com as tangentes do método de Newton e marcação do ponto de parada precoce."></canvas>
+    <small id="tangentCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Evolução da mudança e do resíduo">
+    <div class="row">
+      <h2>|ΔE| vs. resíduo |f(E)| por iteração</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ |ΔE|</span>
+        <span class="mint">━ |f(E)|</span>
+      </div>
+    </div>
+    <canvas id="convCanvas" role="img" aria-label="Gráfico em escala logarítmica da variação entre iterações e do resíduo da equação de Kepler."></canvas>
+    <small id="convCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar iterações</button>
+  <output id="stepOut"></output>
+  <input type="range" id="stepSlider" min="0" max="6" value="6" aria-label="Iteração exibida">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Histórico 2021 (iter. 1)</span><b id="statBuggy" class="coral"></b></div>
+  <div><span>Newton corrigido</span><b id="statNewton" class="mint"></b></div>
+  <div><span>Referência (bisseção)</span><b id="statRef" class="gold"></b></div>
+  <div><span>Erro oculto |E<sub>hist</sub> − E<sub>ref</sub>|</span><b id="statHidden" class="coral"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Histórico passo a passo de Newton">
   <div class="row">

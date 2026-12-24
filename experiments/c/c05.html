@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C05">Catálogo</a>
     <a href="c04.html">← C04</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -19,12 +20,48 @@
 <h1>Qual caminho é mais íngreme neste terreno?</h1>
 <p>Gire uma direção u(θ) sobre o mapa de curvas de nível de uma superfície quadrática analítica. Compare o corte vertical e a inclinação local D<sub>u</sub>z = ∇z · u com a direção do gradiente e a tangente à curva de nível.</p>
 
-<div class="stats">
-  <div><span>Cota z(x₀, y₀)</span><b id="statZ"></b></div>
-  <div><span>Inclinação D<sub>u</sub>z = ∇z · u</span><b id="statDu" class="gold"></b></div>
-  <div><span>Norma ||∇z||</span><b id="statNorm" class="mint"></b></div>
-  <div><span>Ângulo entre u e ∇z</span><b id="statAng"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Em uma superfície 2D, a inclinação depende da direção escolhida: seguir paralelo a uma curva de nível resulta em variação nula mesmo em terreno íngreme.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Mapeamento de superfícies quadráticas sintéticas com validação da fórmula ∇z · u contra diferenças finitas direcionais.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Gire o ângulo θ ao redor do ponto (x₀, y₀) e compare o corte vertical com a direção de maior subida apontada pelo gradiente.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros da superfície e ponto">
+  <div class="row">
+    <h2>Superfície analítica e ponto (x₀, y₀)</h2>
+  </div>
+
+  <div class="controls controls-3">
+    <label class="field">Superfície quadrática
+      <select id="surfaceSelect">
+        <option value="hill">Colina elíptica</option>
+        <option value="ridge">Crista inclinada</option>
+        <option value="saddle">Sela quadrática</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>Ponto (x₀, y₀)</span>
+      <div class="inline">
+        <input type="number" id="inputX0" min="-2.5" max="2.5" step="0.1" value="1.2" aria-label="Coordenada x0">
+        <input type="number" id="inputY0" min="-2.5" max="2.5" step="0.1" value="0.8" aria-label="Coordenada y0">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="inputDeg">Direção θ (graus)</label>
+      <input type="number" id="inputDeg" min="-360" max="720" step="any" value="0" aria-label="Ângulo em graus">
+    </div>
+  </div>
+
+  <div class="presets">
+    <button type="button" id="btnGrad">Máxima subida (∇z)</button>
+    <button type="button" id="btnTangent">Curva de nível (0)</button>
+    <button type="button" id="btnDescent">Máxima descida (−∇z)</button>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
 
 <div class="grid grid-1-11">
   <section class="panel" aria-label="Mapa de curvas de nível">
@@ -56,46 +93,16 @@
 <div class="bar">
   <button type="button" id="play">Animar giro</button>
   <output id="thetaOut"></output>
-  <input type="range" id="thetaSlider" min="0" max="360" step="any" value="0" aria-label="Ângulo em graus">
+  <input type="range" id="thetaSlider" min="0" max="360" step="1" value="0" aria-label="Ângulo em graus">
   <button type="button" id="reset">Restaurar</button>
 </div>
 
-<section class="panel" aria-label="Parâmetros da superfície e ponto">
-  <div class="row">
-    <h2>Superfície analítica e ponto (x₀, y₀)</h2>
-  </div>
-
-  <div class="controls controls-3">
-    <label class="field">Superfície quadrática
-      <select id="surfaceSelect">
-        <option value="hill">Colina elíptica</option>
-        <option value="ridge">Crista inclinada</option>
-        <option value="saddle">Sela quadrática</option>
-      </select>
-    </label>
-
-    <div class="field">
-      <span>Ponto (x₀, y₀)</span>
-      <div class="inline">
-        <input type="number" id="inputX0" min="-2.5" max="2.5" step="0.1" value="1.2" aria-label="Coordenada x0">
-        <input type="number" id="inputY0" min="-2.5" max="2.5" step="0.1" value="0.8" aria-label="Coordenada y0">
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="inputDeg">Direção θ (graus)</label>
-      <input type="number" id="inputDeg" min="-360" max="720" step="1" value="0" aria-label="Ângulo em graus">
-    </div>
-  </div>
-
-  <div class="presets">
-    <button type="button" id="btnGrad">Máxima subida (∇z)</button>
-    <button type="button" id="btnTangent">Curva de nível (0)</button>
-    <button type="button" id="btnDescent">Máxima descida (−∇z)</button>
-  </div>
-
-  <div id="errorBox" class="alert" role="alert" hidden></div>
-</section>
+<div class="stats">
+  <div><span>Cota z(x₀, y₀)</span><b id="statZ"></b></div>
+  <div><span>Inclinação D<sub>u</sub>z = ∇z · u</span><b id="statDu" class="gold"></b></div>
+  <div><span>Norma ||∇z||</span><b id="statNorm" class="mint"></b></div>
+  <div><span>Ângulo entre u e ∇z</span><b id="statAng"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Conferência numérica">
   <div class="row">

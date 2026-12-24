@@ -2,42 +2,95 @@
 <html lang="pt-BR">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NGC 2916 · Computational Science Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23050508'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.5' fill='none' stroke='%239cc4ff' stroke-width='1.5' transform='rotate(-26 16 16)'/%3E%3Cpath d='M16 7l2 6.5L24.5 16 18 18.5 16 25l-2-6.5L7.5 16 14 13.5z' fill='%23e8b86d'/%3E%3C/svg%3E">
+<title>NGC 2916 · Bruno Cerqueira · Computational Science Lab</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#09121e;color:#f6f4ec;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
-main{max-width:1110px;margin:auto;padding:22px clamp(16px,4vw,48px) 36px}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:#f5f1e8;font:15.5px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark;
+  background-color:#050508;
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -8%,rgba(120,145,220,.11),transparent 65%),
+    radial-gradient(circle at 86% 12%,rgba(232,184,109,.06),transparent 38%),
+    radial-gradient(1px 1px at 28px 42px,rgba(245,241,232,.26),transparent),
+    radial-gradient(1px 1px at 142px 88px,rgba(156,196,255,.22),transparent),
+    radial-gradient(1.5px 1.5px at 228px 164px,rgba(245,241,232,.19),transparent),
+    radial-gradient(1px 1px at 76px 214px,rgba(232,184,109,.18),transparent);
+  background-size:100% 100%,100% 100%,290px 290px,340px 340px,410px 410px,370px 370px;
+}
+main{max-width:1100px;margin:auto;padding:24px clamp(16px,4vw,44px) 52px}
 header,.row,.buttons,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header{padding-bottom:18px;border-bottom:1px solid #314355}
-.brand{font-weight:650;letter-spacing:-.4px}.brand b{color:#77ddd0;margin-right:10px}
-.tag,small{color:#aac2d4;font:12px/1.5 ui-monospace,Consolas,monospace;letter-spacing:1px;text-transform:uppercase}
-h1{font:normal clamp(31px,4vw,48px)/1.1 Georgia,serif;letter-spacing:-1.4px;margin:24px 0 10px}p{color:#c1d1de;margin:8px 0 18px;max-width:84ch}
-.layout{display:grid;grid-template-columns:1.72fr 1fr;gap:18px;align-items:stretch}
-.sky,.panel{border-radius:17px;overflow:hidden;border:1px solid #314355;background:#101e2e}
-.sky{background:#060e1d;display:flex;flex-direction:column;justify-content:space-between}
+header{padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.09)}
+.brand{font-weight:600;letter-spacing:-.02em;color:#f5f1e8;font-size:15px}
+.brand b{color:#e8b86d;margin-right:8px;font-weight:600}
+nav.top-links{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;align-items:center}
+nav.top-links a{color:#9ba2b2;text-decoration:none}
+nav.top-links a:hover{color:#f5f1e8}
+nav.top-links a.cta{color:#e8b86d;font-weight:550}
+.eyebrow{margin:28px 0 6px;font:11.5px/1.4 ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:#848c9e}
+.tag,small{color:#848c9e;font:11.5px/1.5 ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+h1{font:normal clamp(32px,4.4vw,48px)/1.12 Georgia,'Palatino Linotype',serif;letter-spacing:-.02em;margin:0 0 10px;color:#f5f1e8}
+h2{font:normal 24px/1.2 Georgia,'Palatino Linotype',serif;margin:0 0 8px;color:#f5f1e8;letter-spacing:-.01em}
+h3{font:600 15px/1.3 system-ui,sans-serif;margin:0 0 6px;color:#f5f1e8}
+p{color:#b8becb;margin:8px 0 18px;max-width:74ch}
+.layout{display:grid;grid-template-columns:1.72fr 1fr;gap:16px;align-items:stretch}
+.sky,.panel{border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.085);background:#0a0b10;box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.sky{background:#030407;display:flex;flex-direction:column;justify-content:space-between}
 .panel{padding:20px;display:flex;flex-direction:column;gap:16px}
 canvas{display:block;width:100%;height:285px}
-.legend{padding:15px 18px 0;font-size:14px}.mint{color:#80e2d3}.gold{color:#ffd18c}
-.stats{border-top:1px solid #25364b;display:flex;padding:16px 18px;gap:20px;flex-wrap:wrap}
-.stats div{flex:1 1 145px}.stats strong{display:block;font-size:clamp(23px,3vw,33px);font-weight:500;letter-spacing:-1px}
-label,.row{font-size:14px}output,strong{font-variant-numeric:tabular-nums}output{font-weight:600;color:#ffd18c}
-input[type=range]{width:100%;margin:8px 0 0;accent-color:#80e2d3;cursor:pointer;min-height:23px}
-input[type=checkbox]{accent-color:#80e2d3;width:17px;height:17px;margin:0}
-.check{display:flex;align-items:center;gap:9px}
-.help{font-size:13px;margin:5px 0 0;color:#acc1d2}
-button{font:600 14px system-ui,sans-serif;cursor:pointer;color:#ecf5ff;background:transparent;border:1px solid #47627a;border-radius:9px;padding:11px 12px;min-height:43px}
-button:hover{border-color:#80e2d3}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #ffd18c;outline-offset:3px}
-#play{flex:1;background:#80e2d3;color:#071c22;border-color:transparent}
+.legend{padding:15px 18px 0;font-size:13.5px}
+.mint{color:#9cc4ff}
+.gold{color:#e8b86d}
+.stats{border-top:1px solid rgba(255,255,255,.08);display:flex;padding:15px 18px;gap:20px;flex-wrap:wrap;background:#08090e}
+.stats div{flex:1 1 145px}
+.stats strong{display:block;font-size:clamp(22px,3vw,31px);font-weight:500;letter-spacing:-.02em}
+label,.row{font-size:14px;color:#d6dae2}
+output,strong{font-variant-numeric:tabular-nums}
+output{font-weight:600;color:#e8b86d}
+input[type=range]{width:100%;margin:8px 0 0;accent-color:#e8b86d;cursor:pointer;min-height:22px}
+input[type=checkbox]{accent-color:#e8b86d;width:16px;height:16px;margin:0}
+.check{display:flex;align-items:center;gap:9px;cursor:pointer}
+.help{font-size:13px;margin:5px 0 0;color:#848c9e}
+button{font:560 14px system-ui,sans-serif;cursor:pointer;color:#f5f1e8;background:#0e1017;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:10px 12px;min-height:42px;transition:border-color .15s ease,background-color .15s ease}
+button:hover{border-color:#e8b86d}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #e8b86d;outline-offset:2px}
+#play{flex:1;background:#e8b86d;color:#09090d;border-color:transparent;font-weight:650}
+#play:hover{background:#f2ca86}
 .buttons{margin-top:auto;gap:8px}
-.math{margin-top:18px;padding:18px 0;border-top:1px solid #314355}
-.eq{display:flex;align-items:baseline;gap:10px 28px;flex-wrap:wrap;font:clamp(18px,2.5vw,25px) Georgia,serif;margin:9px 0 14px}
-#numbers{color:#ffd18c;font:16px/1.6 Consolas,monospace;overflow-wrap:anywhere}
-details{border-top:1px solid #314355;padding:12px 0}summary{cursor:pointer;color:#a6e9e0}a{color:#9ce4dc}sup{font-size:.72em}
-@media(max-width:790px){.layout{grid-template-columns:1fr}.panel{gap:12px}.stats{gap:10px;padding:12px 15px}.stats div{flex-basis:120px}canvas{height:250px}header{gap:5px}.legend{font-size:13px}}
+.math{margin-top:20px;padding:18px 0;border-top:1px solid rgba(255,255,255,.09)}
+.eq{display:flex;align-items:baseline;gap:10px 28px;flex-wrap:wrap;font:clamp(18px,2.4vw,24px) Georgia,serif;margin:9px 0 12px;color:#f5f1e8}
+#numbers{color:#e8b86d;font:15px/1.6 ui-monospace,'Cascadia Mono',Consolas,monospace;overflow-wrap:anywhere}
+details{border-top:1px solid rgba(255,255,255,.09);padding:13px 0}
+summary{cursor:pointer;color:#e8b86d;font-weight:500;font-size:14.5px}
+a{color:#9cc4ff}
+sup{font-size:.72em}
+.notebook{margin-top:34px;padding-top:28px;border-top:1px solid rgba(255,255,255,.10)}
+.notebook-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.track{background:#0a0b10;border:1px solid rgba(255,255,255,.085);border-radius:8px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;transition:border-color .15s ease}
+.track:hover{border-color:rgba(232,184,109,.40)}
+.track .meta{font:11.5px ui-monospace,'Cascadia Mono',Consolas,monospace;color:#e8b86d;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.track p{margin:0;font-size:14px;color:#a5acb9}
+.track .t-links{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px}
+.track .t-links a{text-decoration:none;border-bottom:1px solid rgba(156,196,255,.3);padding-bottom:1px}
+.track .t-links a:hover{color:#c5ddff;border-bottom-color:#c5ddff}
+.scenario-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.scenario-item{background:#0a0b10;border:1px solid rgba(255,255,255,.085);border-left:2px solid rgba(232,184,109,.55);border-radius:6px;padding:12px 14px;min-width:0}
+.scenario-item b{display:block;margin-bottom:5px;font:600 11.5px/1.3 ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#e8b86d}
+.scenario-item p{margin:0;font-size:13.5px;line-height:1.5;color:#b8becb;max-width:none}
+@media(max-width:790px){.layout,.tracks,.scenario-grid{grid-template-columns:1fr}.panel{gap:12px}.stats{gap:10px;padding:12px 15px}.stats div{flex-basis:120px}canvas{height:250px}header{gap:8px}.legend{font-size:13px}}
 </style>
 <main>
-<header><div class="brand"><b>◉</b>Computational Science Lab</div><a href="a03.html">A03 · O planeta invisível</a><a href="galaxy.html">Galaxy Zoo · CNNs</a><a href="experiments/c/c01.html">C01 · Integrais</a><a href="experiments/c/c02.html">C02 · Gradiente</a><a href="experiments/c/c03.html">C03 · Regra da cadeia</a><a href="experiments/c/c04.html">C04 · Kepler</a><a href="experiments/c/c05.html">C05 · Derivada direcional</a><a href="experiments/c/c06.html">C06 · Gauss</a></header>
+<header><div class="brand"><b>✦</b>Bruno Cerqueira · Computational Science Lab</div><nav class="top-links"><a href="catalogo.html?area=A">Astrofísica (16)</a><a href="catalogo.html?area=E">Engenharia (15)</a><a href="catalogo.html?area=C">Cálculo (8)</a><a href="catalogo.html?area=D">Dados &amp; IA (10)</a><a href="galaxy.html">Galaxy Zoo</a><a class="cta" href="catalogo.html">Catálogo (49) →</a></nav></header>
+<nav class="top-links" aria-label="Demonstrações disponíveis"><a href="a03.html">A03 · Órbita</a><a href="experiments/c/c01.html">C01 · Integrais</a><a href="experiments/c/c02.html">C02 · Gradiente</a><a href="experiments/c/c03.html">C03 · Regra da cadeia</a><a href="experiments/c/c04.html">C04 · Kepler</a><a href="experiments/c/c05.html">C05 · Derivada direcional</a><a href="experiments/c/c06.html">C06 · Gauss</a><a href="experiments/c/c07.html">C07 · Interpolação</a><a href="experiments/c/c08.html">C08 · Raízes</a></nav>
+<div class="eyebrow">A01 · Experimento de entrada · Astronomia extragaláctica</div>
 <h1>A que distância está a NGC 2916?</h1>
 <p>Duas galáxias espirais giram à mesma velocidade. Se uma parece dez vezes mais brilhante, será que a outra está dez vezes mais longe?</p>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Sem régua física no espaço, o brilho aparente confunde distância intrínseca com poeira no caminho. Como o fluxo cai com 1/d², 10× menos luz significa √10 ≈ 3,16× mais longe, não 10×.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Exercício de Astronomia Extragaláctica (FCUP 2023) usando a relação de Tully–Fisher para estimar a distância de NGC 2916 a partir de uma espiral calibrada em Virgem.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Marque e desmarque a correção de poeira em banda V para medir o salto de 59,13 para 58,86 Mpc, depois varie Δm para ver como cada magnitude altera a régua cósmica.</p></div>
+</section>
 <div class="layout">
 <section class="sky" aria-label="Distâncias comparadas">
 <div class="legend"><span class="mint">● Referência em Virgem</span><span class="gold">● NGC 2916</span></div>
@@ -63,7 +116,47 @@ details{border-top:1px solid #314355;padding:12px 0}summary{cursor:pointer;color
 <details><summary>O que foi medido e o que foi simulado?</summary>
 <p>Adaptação do exercício de Bruno Cerqueira, Astronomia Extragaláctica, Universidade do Porto, março de 2023. Os valores iniciais são os do enunciado. A galáxia de referência é hipotética. Os desenhos são esquemáticos e só a posição horizontal representa distância. A animação percorre hipóteses de brilho até o valor escolhido. O intervalo da régua se adapta ao cenário.</p>
 <p>O trabalho registrou 59,16 e 58,88 Mpc. A expressão direta, sem arredondar a magnitude absoluta, resulta em 59,13 e 58,86 Mpc. Os centésimos permitem comparar as contas e não indicam precisão observacional. Não houve nova medição da NGC 2916.</p>
-<p>Para aprofundar, consulte <a href="https://openstax.org/books/astronomy-2e/pages/26-4-the-extragalactic-distance-scale">OpenStax sobre a escala extragaláctica</a> e <a href="https://cosmos.phy.tufts.edu/cosmicfrontier/endnotes.html">Tufts sobre magnitudes e extinção</a>.</p></details>
+<p>Para aprofundar, consulte <a href="https://openstax.org/books/astronomy-2e/pages/26-4-the-extragalactic-distance-scale">OpenStax sobre a escala extragaláctica</a> e <a href="https://cosmos.phy.tufts.edu/cosmicfrontier/endnotes.html">Tufts sobre magnitudes e extinção</a>. Registro do experimento em <a href="catalogo.html#A01">Catálogo · A01</a> e notas metodológicas em <a href="METODO.md">METODO.md</a>.</p></details>
+<section class="notebook" aria-label="Frentes do laboratório">
+  <div class="notebook-head">
+    <h2>Quatro áreas de pesquisa e ensino</h2>
+    <a href="catalogo.html">Ver os 49 temas →</a>
+  </div>
+  <div class="tracks">
+    <article class="track">
+      <div>
+        <div class="meta">Astrofísica Computacional · A01–A16</div>
+        <h3>Do Sol a buracos negros e galáxias</h3>
+        <p>Vento solar de Parker, MHD e flares na AR 12673, geodésicas de Schwarzschild, estrelas TOV, Lane–Emden, GD-1, núcleos HGBS Serpens, SC4K e destino de sistemas planetários.</p>
+      </div>
+      <div class="t-links"><a href="catalogo.html?area=A">Explorar Astrofísica →</a><a href="a03.html">Abrir A03 · Velocidade radial</a></div>
+    </article>
+    <article class="track">
+      <div>
+        <div class="meta">Engenharia Civil · E01–E15 · Em breve</div>
+        <h3>Estruturas, obras e auditoria de memoriais</h3>
+        <p>Cargas combinadas (escada 2017), concreto com PET, fundações sobre estacas, flexão NBR 6118, flambagem, treliça de 73 barras, terraplenagem, SCS-CN, BDI e Earned Schedule.</p>
+      </div>
+      <div class="t-links"><a href="catalogo.html?area=E">Explorar Engenharia →</a></div>
+    </article>
+    <article class="track">
+      <div>
+        <div class="meta">Cálculo &amp; Métodos Numéricos · C01–C08</div>
+        <h3>Intuição visual e erros de implementação</h3>
+        <p>Integração de Simpson, gradiente descendente, regra da cadeia, Newton/Kepler (auditoria de 2021), derivada direcional, pivoteamento de Gauss e interpolação.</p>
+      </div>
+      <div class="t-links"><a href="catalogo.html?area=C">Explorar Cálculo →</a><a href="experiments/c/c04.html">Abrir C04 · Kepler/Newton</a></div>
+    </article>
+    <article class="track">
+      <div>
+        <div class="meta">Ciência de Dados &amp; IA · D01–D10</div>
+        <h3>Calibração, inferência e auditoria de dados</h3>
+        <p>Limiar de revisão humana, calibração ECE, validação de JSON, convolução 3×3, processos gaussianos, MCMC, redshift SDSS DR15 e piloto Galaxy Zoo.</p>
+      </div>
+      <div class="t-links"><a href="catalogo.html?area=D">Explorar Dados &amp; IA →</a><a href="galaxy.html">Abrir Galaxy Zoo</a></div>
+    </article>
+  </div>
+</section>
 </main>
 <script>
 "use strict";
@@ -104,7 +197,7 @@ function draw(d,ref,scale){
   const ticks=w<440?4:5;
   for(let i=0;i<=ticks;i++){
     const v=scale*i/ticks;
-    line(x(v),24,x(v),h-39,'#22354a');ctx.fillText(fmt(v,v%1?1:0),x(v),h-23);
+    line(x(v),24,x(v),h-39,'rgba(255,255,255,0.08)');ctx.fillText(fmt(v,v%1?1:0),x(v),h-23);
   }
   ctx.fillText('Distância em Mpc',w/2,h-5);
   function track(value,y,color){
@@ -113,7 +206,7 @@ function draw(d,ref,scale){
     ctx.fillText(fmt(value)+' Mpc',Math.max(49,Math.min(w-49,x(value))),y-29);
     ctx.beginPath();ctx.arc(x(0),y,3,0,2*Math.PI);ctx.fill();
   }
-  track(ref,h*.29,'#80e2d3');track(d,h*.65,'#ffd18c');
+  track(ref,h*.29,'#9cc4ff');track(d,h*.65,'#e8b86d');
 }
 let frame=0,paused=false,part=1,current=2.5;
 function render(dm=+$('dm').value,announce=true){

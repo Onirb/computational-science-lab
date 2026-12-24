@@ -6,6 +6,8 @@ Este laboratório reúne experimentos que permitem mudar uma variável, observar
 
 > **English summary:** Interactive, reproducible computational experiments in astrophysics, calculus, data science, and civil engineering built in pure HTML/JS and Python with automated `node --test` verification.
 
+[Explorar o catálogo de 49 temas](https://onirb.github.io/computational-science-lab/catalogo.html) · Filtre por área e disponibilidade. O piloto Galaxy Zoo tem um painel separado.
+
 ## Experimentos disponíveis
 
 ### C01 · Integral líquida e área geométrica
@@ -43,6 +45,18 @@ Gire a direção de caminhada em uma colina. Compare a inclinação máxima com 
 Compare a eliminação com e sem troca de linhas. Varie a precisão e observe como um pivô pequeno pode afetar a solução e o resíduo.
 
 **[Executar C06 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c06.html)** · [Código](experiments/c/c06.js) · [Testes](tests/c06.test.mjs)
+
+### C07 · Interpolação polinomial
+
+Compare Lagrange, Newton e Vandermonde na função de Runge. Observe a diferença entre o erro nos nós e o erro nos intervalos entre eles.
+
+**[Executar C07 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c07.html)** · [Código](experiments/c/c07.js) · [Testes](tests/c07.test.mjs)
+
+### C08 · Bisseção, secante e Newton
+
+Explore um caso em que Newton alterna entre dois pontos. Depois, compare os três métodos na equação de Kepler e confira os resíduos.
+
+**[Executar C08 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c08.html)** · [Código](experiments/c/c08.js) · [Testes](tests/c08.test.mjs)
 
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 

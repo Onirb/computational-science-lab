@@ -8,6 +8,7 @@
 <header>
   <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
   <nav class="site-nav">
+    <a href="../../catalogo.html#C01">Catálogo</a>
     <a href="c02.html">C02 · Gradiente →</a>
     <a href="../../index.html">A01</a>
     <a href="../../a03.html">A03</a>
@@ -18,48 +19,13 @@
 <h1>Por que a integral pode ser zero se há área sombreada?</h1>
 <p>Acompanhe a acumulação de f(x) ao longo do intervalo [a, b], separe regiões positivas e negativas, inverta os limites e compare quatro regras de integração numérica com o valor analítico.</p>
 
-<div class="stats">
-  <div><span>Integral líquida (analítica)</span><b id="statNet" class="gold"></b></div>
-  <div><span>Área geométrica (∫|f| dx)</span><b id="statGeo" class="mint"></b></div>
-  <div><span>Parcelas + / −</span><b id="statParts"></b></div>
-  <div><span id="statMethodLabel">Método selecionado</span><b id="statMethod"></b></div>
-</div>
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Áreas acima e abaixo do eixo x se cancelam na integral definida; confundir integral líquida com área geométrica gera erros de sinal em energia, deslocamento e saldo.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Confronto entre regras numéricas fechadas (ponto médio, trapézio, Simpson 1/3 e 3/8) e 6 scripts Scilab históricos de Cálculo Numérico (2014).</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Escolha uma função que cruza o eixo (como x³ − 2x), anime a acumulação e varie o número de subintervalos n para comparar os erros.</p></div>
+</section>
 
-<div class="grid grid-135">
-  <section class="panel" aria-label="Curva e aproximação numérica">
-    <div class="row">
-      <h2>Curva f(x) e subintervalos</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="mint">■ f(x) &gt; 0</span>
-        <span class="coral">■ f(x) &lt; 0</span>
-        <span class="gold">━ Regra</span>
-      </div>
-    </div>
-    <canvas id="curveCanvas" role="img" aria-label="Gráfico de f(x) com áreas sombreadas por sinal e sobreposição da regra numérica selecionada."></canvas>
-    <small id="curveCaption"></small>
-  </section>
-
-  <section class="panel" aria-label="Acumulação ao longo de x">
-    <div class="row">
-      <h2>Acumulação de a até x</h2>
-      <div class="legend" style="font-size:13px">
-        <span class="gold">━ Integral líquida</span>
-        <span class="mint">━ Área geométrica</span>
-      </div>
-    </div>
-    <canvas id="accumCanvas" role="img" aria-label="Curvas acumuladas da integral líquida e da área geométrica conforme x avança de a até b."></canvas>
-    <small id="accumCaption"></small>
-  </section>
-</div>
-
-<div class="bar">
-  <button type="button" id="play">Animar acumulação</button>
-  <output id="cursorOut"></output>
-  <input type="range" id="progress" min="0" max="1000" value="1000" aria-label="Progresso da acumulação">
-  <button type="button" id="reset">Restaurar</button>
-</div>
-
-<section class="panel" aria-label="Parâmetros da integração">
+<section class="panel controls-panel" aria-label="Parâmetros da integração">
   <div class="row">
     <h2>Parâmetros e limites</h2>
     <span id="invertedBadge" class="badge" hidden>Limites invertidos (a &gt; b): Δx &lt; 0 inverte o sinal da integral líquida</span>
@@ -110,6 +76,47 @@
 
   <div id="errorBox" class="alert" role="alert" hidden></div>
 </section>
+
+<div class="grid grid-135">
+  <section class="panel" aria-label="Curva e aproximação numérica">
+    <div class="row">
+      <h2>Curva f(x) e subintervalos</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ f(x) &gt; 0</span>
+        <span class="coral">■ f(x) &lt; 0</span>
+        <span class="gold">━ Regra</span>
+      </div>
+    </div>
+    <canvas id="curveCanvas" role="img" aria-label="Gráfico de f(x) com áreas sombreadas por sinal e sobreposição da regra numérica selecionada."></canvas>
+    <small id="curveCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Acumulação ao longo de x">
+    <div class="row">
+      <h2>Acumulação de a até x</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ Integral líquida</span>
+        <span class="mint">━ Área geométrica</span>
+      </div>
+    </div>
+    <canvas id="accumCanvas" role="img" aria-label="Curvas acumuladas da integral líquida e da área geométrica conforme x avança de a até b."></canvas>
+    <small id="accumCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar acumulação</button>
+  <output id="cursorOut"></output>
+  <input type="range" id="progress" min="0" max="1000" value="1000" aria-label="Progresso da acumulação">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Integral líquida (analítica)</span><b id="statNet" class="gold"></b></div>
+  <div><span>Área geométrica (∫|f| dx)</span><b id="statGeo" class="mint"></b></div>
+  <div><span>Parcelas + / −</span><b id="statParts"></b></div>
+  <div><span id="statMethodLabel">Método selecionado</span><b id="statMethod"></b></div>
+</div>
 
 <section class="panel" style="margin-top:14px" aria-label="Comparação dos métodos numéricos">
   <div class="row">

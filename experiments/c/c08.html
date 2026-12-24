@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>C08 · Bisseção, secante e Newton · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../index.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#C08">Catálogo</a>
+    <a href="c07.html">← C07</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+    <a href="../../galaxy.html">Galaxy Zoo</a>
+  </nav>
+</header>
+
+<h1>Quando a bisseção ganha da secante e de Newton?</h1>
+<p>Sincronize um intervalo que encolhe (bisseção), uma secante e uma tangente (Newton) sob a mesma tolerância de resíduo e o mesmo limite de avaliações. Varie o ponto inicial para observar convergência rápida, ciclos, divergência ou derivada nula.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Métodos rápidos como Newton e secante podem divergir ou ciclar sem garantia de intervalo, enquanto a bisseção é mais lenta mas robusta quando há troca de sinal.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Comparação com orçamento igual de avaliações e auditoria do erro de usar uma inclinação fixa no método da secante (2014).</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Troque o caso (incluindo Kepler excêntrico e o bug histórico), anime as avaliações e compare qual método converge primeiro.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros da busca de raízes">
+  <div class="controls">
+    <label class="field">Caso de estudo
+      <select id="caseSelect">
+        <option value="cycle_cubic">Ciclo de Newton · x³ − 2x + 2</option>
+        <option value="arctan">Divergência de Newton · arctg(x)</option>
+        <option value="zero_deriv">Derivada nula · x² − 1</option>
+        <option value="kepler_ecc">Kepler excêntrica · E − e sen(E) − M</option>
+        <option value="kepler_circ">Kepler circular · e = 0</option>
+      </select>
+    </label>
+
+    <div class="field">
+      <span>Intervalo bisseção [a, b]</span>
+      <div class="inline">
+        <input type="number" id="inputA" step="0.1" value="-2.5" aria-label="Extremo inferior a">
+        <input type="number" id="inputB" step="0.1" value="0" aria-label="Extremo superior b">
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Chutes (x₀, x₁)</span>
+      <div class="inline">
+        <input type="number" id="inputX0" step="0.1" value="0" aria-label="Chute inicial x0">
+        <input type="number" id="inputX1" step="0.1" value="0.5" aria-label="Segundo chute x1">
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Tolerância / Máx. aval.</span>
+      <div class="inline">
+        <select id="tolSelect" aria-label="Tolerância">
+          <option value="1e-6">10⁻⁶</option>
+          <option value="1e-8" selected>10⁻⁸</option>
+          <option value="1e-11">10⁻¹¹</option>
+        </select>
+        <input type="number" id="inputMaxEval" min="3" max="200" step="1" value="40" aria-label="Máximo de avaliações">
+      </div>
+    </div>
+  </div>
+
+  <div id="keplerRow" class="controls" style="margin-top:10px" hidden>
+    <label class="field">Excentricidade e
+      <input type="number" id="inputE" min="0" max="0.95" step="0.05" value="0.7" aria-label="Excentricidade e">
+    </label>
+    <label class="field">Anomalia média M
+      <input type="number" id="inputM" step="0.1" value="1.2" aria-label="Anomalia média M">
+    </label>
+  </div>
+
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid grid-12">
+  <section class="panel" aria-label="Intervalo, secante e tangente">
+    <div class="row">
+      <h2>Curva f(x) · intervalo, secante e tangente</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Intervalo [a<sub>k</sub>, b<sub>k</sub>]</span>
+        <span class="coral">━ Secante</span>
+        <span class="gold">━ Tangente</span>
+      </div>
+    </div>
+    <canvas id="rootCanvas" role="img" aria-label="Gráfico de f(x) mostrando o intervalo atual da bisseção, a reta secante e a reta tangente de Newton."></canvas>
+    <small id="rootCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Resíduo por avaliação">
+    <div class="row">
+      <h2>Resíduo |f(x)| vs. avaliações</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Bisseção</span>
+        <span class="coral">━ Secante</span>
+        <span class="gold">━ Newton</span>
+      </div>
+    </div>
+    <canvas id="residualCanvas" role="img" aria-label="Gráfico em escala logarítmica do resíduo em função do número de avaliações para os três métodos."></canvas>
+    <small id="resCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar passos</button>
+  <output id="stepOut"></output>
+  <input type="range" id="stepSlider" min="0" max="10" value="10" aria-label="Passo exibido">
+  <button type="button" id="reset">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Bisseção</span><b id="statBis" class="mint"></b></div>
+  <div><span>Secante</span><b id="statSec" class="coral"></b></div>
+  <div><span>Newton</span><b id="statNew" class="gold"></b></div>
+  <div><span>Tolerância / Limite</span><b id="statBudget"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Comparação final dos três métodos">
+  <h2>Comparação com mesma tolerância e orçamento de avaliações</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr><th>Método</th><th>Estado</th><th>Raiz estimada</th><th>Resíduo |f(x)|</th><th>Avaliações</th></tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Regras de parada, orçamento de avaliações e falhas tratadas</summary>
+  <p>Todos os métodos usam a mesma tolerância de resíduo |f(x)| ≤ tol e o mesmo orçamento máximo de avaliações da função (ou derivada). Cada iteração da bisseção e da secante consome 1 avaliação após o par inicial; cada passo de Newton consome 2 avaliações (f e f').</p>
+  <p>A bisseção verifica explicitamente f(a)·f(b) ≤ 0. A secante trata denominador nulo f(x<sub>k</sub>) − f(x<sub>k−1</sub>) ≈ 0 e divergência numérica. Newton trata derivada nula f'(x) ≈ 0, ciclos periódicos (como x₀ = 0 em x³ − 2x + 2) e divergência (como |x₀| &gt; 1,39 em arctg(x)).</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os casos didáticos (cúbica com ciclo 0 ↔ 1, <code>arctg(x)</code>, <code>x² − 1</code> e a equação de Kepler de <a href="c04.html">C04</a> e <a href="../../a03.html">A03</a>) ilustram garantias e falhas de convergência. A bisseção exige um intervalo com mudança de sinal ou uma raiz em um dos extremos. A secante recalcula a inclinação a cada passo e pode partir de valores com o mesmo sinal. Compare o resíduo e o motivo da parada antes de aceitar uma raiz.</p>
+  <p>A comparação supõe funções escalares contínuas em 1D e usa critério único de parada por resíduo |f(x)| ≤ tol, não cobrindo raízes múltiplas de ordem par sem mudança de sinal na bisseção.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="c08.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const rootCanvas = $("rootCanvas");
+const residualCanvas = $("residualCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 6) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let cmp = null;
+let stepIdx = 0;
+let animFrame = 0;
+let animPaused = false;
+
+function drawRootPlot(cmp, idx) {
+  const { ctx, w, h } = sizeCanvas(rootCanvas);
+  const pad = { l: 46, r: 18, t: 18, b: 30 };
+  const xMin = Math.min(cmp.a, cmp.x0, cmp.x1) - 0.5;
+  const xMax = Math.max(cmp.b, cmp.x0, cmp.x1) + 0.5;
+
+  const samples = 180;
+  let yMin = 0;
+  let yMax = 0;
+  for (let i = 0; i <= samples; i++) {
+    const x = xMin + ((xMax - xMin) * i) / samples;
+    const y = cmp.f(x);
+    yMin = Math.min(yMin, y);
+    yMax = Math.max(yMax, y);
+  }
+  const yPad = Math.max((yMax - yMin) * 0.14, 0.4);
+  yMin -= yPad;
+  yMax += yPad;
+
+  const X = (x) => pad.l + ((x - xMin) / Math.max(xMax - xMin, 1e-6)) * (w - pad.l - pad.r);
+  const Y = (y) => h - pad.b - ((y - yMin) / Math.max(yMax - yMin, 1e-6)) * (h - pad.t - pad.b);
+  const y0 = Y(0);
+
+  // Bisection interval highlight
+  if (cmp.bisection.steps.length > 0) {
+    const bStep = cmp.bisection.steps[Math.min(idx, cmp.bisection.steps.length - 1)];
+    const xL = X(bStep.lo);
+    const xR = X(bStep.hi);
+    ctx.fillStyle = "rgba(128, 226, 211, 0.14)";
+    ctx.fillRect(xL, pad.t, Math.max(2, xR - xL), h - pad.t - pad.b);
+    ctx.strokeStyle = "#80e2d3";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(xL, pad.t, Math.max(2, xR - xL), h - pad.t - pad.b);
+  }
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, y0);
+  ctx.lineTo(w - pad.r, y0);
+  ctx.stroke();
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const xv = xMin + ((xMax - xMin) * i) / 4;
+    ctx.fillText(xv.toFixed(1), X(xv), h - 10);
+  }
+
+  // Curve f(x)
+  ctx.strokeStyle = "#f6f4ec";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i <= samples; i++) {
+    const x = xMin + ((xMax - xMin) * i) / samples;
+    const px = X(x);
+    const py = Y(cmp.f(x));
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Secant segment
+  if (cmp.secant.steps.length > 0) {
+    const sStep = cmp.secant.steps[Math.min(idx, cmp.secant.steps.length - 1)];
+    ctx.strokeStyle = "#ff9e7d";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(X(sStep.xPrev), Y(sStep.fxPrev));
+    ctx.lineTo(X(sStep.xCurr), Y(sStep.fxCurr));
+    ctx.stroke();
+  }
+
+  // Newton tangent
+  if (cmp.newton.steps.length > 0) {
+    const nStep = cmp.newton.steps[Math.min(idx, cmp.newton.steps.length - 1)];
+    if (nStep.xNext !== null && Number.isFinite(nStep.xNext)) {
+      ctx.strokeStyle = "#ffd18c";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(X(nStep.x), Y(nStep.fx));
+      ctx.lineTo(X(nStep.xNext), y0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#ffd18c";
+    ctx.beginPath();
+    ctx.arc(X(nStep.x), Y(nStep.fx), 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawResiduals(cmp) {
+  const { ctx, w, h } = sizeCanvas(residualCanvas);
+  const pad = { l: 48, r: 18, t: 18, b: 30 };
+  const minLog = -12;
+  const maxLog = 2;
+
+  const X = (ev) => pad.l + (ev / cmp.maxEval) * (w - pad.l - pad.r);
+  const Y = (r) => {
+    const lv = Math.max(minLog, Math.min(maxLog, Math.log10(Math.max(r, 1e-13))));
+    return h - pad.b - ((lv - minLog) / (maxLog - minLog)) * (h - pad.t - pad.b);
+  };
+
+  ctx.strokeStyle = "#223447";
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(pad.l, Y(cmp.tol));
+  ctx.lineTo(w - pad.r, Y(cmp.tol));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  for (let i = 0; i <= 4; i++) {
+    const ev = Math.round((cmp.maxEval * i) / 4);
+    ctx.fillText(String(ev), X(ev), h - 10);
+  }
+  ctx.textAlign = "right";
+  ctx.fillText("10²", pad.l - 6, Y(100) + 4);
+  ctx.fillText("tol", pad.l - 6, Y(cmp.tol) + 4);
+  ctx.fillText("10⁻¹²", pad.l - 6, Y(1e-12) + 4);
+
+  const plot = (steps, color) => {
+    if (!steps.length) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    steps.forEach((s, i) => {
+      const px = X(s.evals);
+      const py = Y(s.residual);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  };
+
+  plot(cmp.bisection.steps, "#80e2d3");
+  plot(cmp.secant.steps, "#ff9e7d");
+  plot(cmp.newton.steps, "#ffd18c");
+}
+
+function renderState() {
+  if (!cmp) return;
+  const maxStep = Math.max(cmp.bisection.steps.length, cmp.secant.steps.length, cmp.newton.steps.length, 1) - 1;
+  const idx = Math.min(stepIdx, maxStep);
+  $("stepOut").textContent = `Passo ${idx} / ${maxStep}`;
+
+  const label = (r) => (r.converged ? `${fmt(r.root, 6)} (${r.evals} av.)` : r.status === "zero_derivative" ? "f'(x)=0" : r.status === "no_sign_change" ? "Sem troca de sinal" : "Não convergiu");
+  $("statBis").textContent = label(cmp.bisection);
+  $("statSec").textContent = label(cmp.secant);
+  $("statNew").textContent = label(cmp.newton);
+  $("statBudget").textContent = `${cmp.tol.toExponential(0)} / ${cmp.maxEval} av.`;
+
+  const errs = [cmp.bisection.error, cmp.secant.error, cmp.newton.error].filter(Boolean);
+  showError(errs.length ? errs.join(" · ") : "");
+
+  $("rootCaption").textContent = cmp.caseInfo.label;
+  $("resCaption").textContent = `Linha tracejada: tolerância |f(x)| ≤ ${cmp.tol.toExponential(0)}.`;
+
+  $("compareBody").innerHTML = [cmp.bisection, cmp.secant, cmp.newton]
+    .map((r) => `<tr>
+      <td>${r.name}</td>
+      <td class="${r.converged ? "mint" : "coral"}">${r.converged ? "Convergiu" : r.error}</td>
+      <td class="num">${fmt(r.root, 8)}</td>
+      <td class="num">${r.residual !== null ? r.residual.toExponential(2) : "—"}</td>
+      <td class="num">${r.evals}</td>
+    </tr>`)
+    .join("");
+
+  drawRootPlot(cmp, idx);
+  drawResiduals(cmp);
+}
+
+function recompute(jumpToEnd = true) {
+  const caseId = $("caseSelect").value;
+  const c = C08.CASES[caseId];
+  $("keplerRow").hidden = !c.isKepler;
+
+  try {
+    cmp = C08.compareRootFinders({
+      caseId,
+      a: Number($("inputA").value),
+      b: Number($("inputB").value),
+      x0: Number($("inputX0").value),
+      x1: Number($("inputX1").value),
+      e: Number($("inputE").value),
+      M: Number($("inputM").value),
+      tol: Number($("tolSelect").value),
+      maxEval: Number($("inputMaxEval").value),
+    });
+  } catch (err) {
+    showError(err.message);
+    return;
+  }
+
+  const maxStep = Math.max(cmp.bisection.steps.length, cmp.secant.steps.length, cmp.newton.steps.length, 1) - 1;
+  $("stepSlider").max = String(maxStep);
+  stepIdx = jumpToEnd ? maxStep : Math.min(stepIdx, maxStep);
+  $("stepSlider").value = String(stepIdx);
+  renderState();
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar passos";
+}
+
+$("play").onclick = () => {
+  if (!cmp) return;
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  const maxStep = Number($("stepSlider").max);
+  if (!animPaused || stepIdx >= maxStep) stepIdx = 0;
+  let last = performance.now();
+  $("play").textContent = "Pausar";
+  const step = (now) => {
+    if (now - last >= 520) {
+      last = now;
+      stepIdx++;
+      $("stepSlider").value = String(stepIdx);
+      renderState();
+      if (stepIdx >= maxStep) { stopAnim(); return; }
+    }
+    animFrame = requestAnimationFrame(step);
+  };
+  animFrame = requestAnimationFrame(step);
+};
+
+$("stepSlider").oninput = () => { stopAnim(); stepIdx = Number($("stepSlider").value); renderState(); };
+
+$("caseSelect").onchange = () => {
+  stopAnim();
+  const c = C08.CASES[$("caseSelect").value];
+  $("inputA").value = String(c.defaultA);
+  $("inputB").value = String(c.defaultB);
+  $("inputX0").value = String(c.defaultX0);
+  $("inputX1").value = String(c.defaultX1);
+  if (c.isKepler) {
+    $("inputE").value = String(c.defaultE);
+    $("inputM").value = String(c.defaultM);
+  }
+  recompute(true);
+};
+
+for (const id of ["inputA", "inputB", "inputX0", "inputX1", "inputE", "inputM", "tolSelect", "inputMaxEval"]) {
+  $(id).oninput = () => { stopAnim(); recompute(true); };
+}
+
+$("reset").onclick = () => {
+  stopAnim();
+  $("caseSelect").value = "cycle_cubic";
+  $("caseSelect").onchange();
+};
+
+new ResizeObserver(renderState).observe(rootCanvas);
+recompute(true);
+</script>
+</html>

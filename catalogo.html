@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23050508'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='4.5' fill='none' stroke='%239cc4ff' stroke-width='1.5' transform='rotate(-26 16 16)'/%3E%3Cpath d='M16 7l2 6.5L24.5 16 18 18.5 16 25l-2-6.5L7.5 16 14 13.5z' fill='%23e8b86d'/%3E%3C/svg%3E">
+<title>Catálogo · Computational Science Lab</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;color:#f5f1e8;font:15.5px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif;color-scheme:dark;
+  background-color:#050508;
+  background-image:
+    radial-gradient(ellipse 80% 42% at 50% -8%,rgba(120,145,220,.10),transparent 65%),
+    radial-gradient(circle at 86% 12%,rgba(232,184,109,.055),transparent 38%),
+    radial-gradient(1px 1px at 28px 42px,rgba(245,241,232,.24),transparent),
+    radial-gradient(1px 1px at 142px 88px,rgba(156,196,255,.20),transparent),
+    radial-gradient(1.5px 1.5px at 228px 164px,rgba(245,241,232,.18),transparent),
+    radial-gradient(1px 1px at 76px 214px,rgba(232,184,109,.16),transparent);
+  background-size:100% 100%,100% 100%,290px 290px,340px 340px,410px 410px,370px 370px;
+}
+main{max-width:1040px;margin:auto;padding:24px clamp(16px,4vw,42px) 60px}
+nav,.row,.filters,.area-tabs{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+nav{border-bottom:1px solid rgba(255,255,255,.09);padding-bottom:16px}
+nav .brand{color:#f5f1e8;text-decoration:none;font-weight:600;letter-spacing:-.02em}
+nav .brand i{color:#e8b86d;font-style:normal;margin-right:8px}
+nav .links{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px}
+nav .links a{color:#9ba2b2;text-decoration:none}
+nav .links a:hover{color:#f5f1e8}
+a,.id,strong{color:#9cc4ff}
+.eyebrow{margin:30px 0 6px;font:11.5px/1.4 ui-monospace,'Cascadia Mono',Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:#848c9e}
+h1{font:normal clamp(32px,5vw,48px)/1.12 Georgia,'Palatino Linotype',serif;letter-spacing:-.02em;margin:0 0 12px;color:#f5f1e8}
+p{color:#b8becb;margin:5px 0 15px;max-width:74ch}
+button,select,input{font:inherit;color:#f5f1e8;background:#0e1017;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:9px 12px;max-width:100%;min-width:0;transition:border-color .15s ease,background-color .15s ease}
+button,select,summary{cursor:pointer}
+.area-tabs{justify-content:flex-start;gap:8px;margin-top:22px}
+.area-tabs button{padding:7px 13px;font-size:13.5px;color:#b8becb;border-radius:999px;background:#0b0c12;border-color:rgba(255,255,255,.11)}
+.area-tabs button:hover{color:#f5f1e8;border-color:rgba(232,184,109,.5)}
+.area-tabs button[aria-pressed=true]{background:#e8b86d;color:#09090d;border-color:transparent;font-weight:650}
+.filters{margin-top:12px}
+input,select{flex:1 1 186px}
+#q{flex:1.5 1 230px}
+button[aria-pressed=true]{background:#e8b86d;color:#09090d;border-color:transparent;font-weight:600}
+button:hover,details:hover{border-color:rgba(232,184,109,.48)}
+.row{margin:16px 0;color:#9ba2b2;font-size:13.5px}
+.row #count{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;color:#f5f1e8}
+details{border:1px solid rgba(255,255,255,.085);background:#0a0b10;border-radius:8px;margin:9px 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.03);transition:border-color .15s ease}
+details[open]{border-color:rgba(232,184,109,.35)}
+summary{padding:15px 17px;list-style:none;display:grid;grid-template-columns:44px 1fr auto auto 14px;align-items:center;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';color:#e8b86d;font-size:19px;text-align:center}
+details[open] summary:after{content:'−'}
+small{display:block;font-size:12.5px;color:#848c9e;margin-top:3px}
+b{font-weight:560;color:#f2eee6}
+.id{font:13.5px ui-monospace,'Cascadia Mono',Consolas,monospace;color:#e8b86d;letter-spacing:.02em}
+.stage{font-size:12px;color:#9ba2b2;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.10);white-space:nowrap}
+details[data-stage=Disponível] .stage{color:#e8b86d;border-color:rgba(232,184,109,.28);background:rgba(232,184,109,.06)}
+.open-link{font-size:12.5px;color:#9cc4ff;text-decoration:none;border:1px solid rgba(156,196,255,.28);border-radius:6px;padding:4px 9px;white-space:nowrap;transition:background-color .15s ease,color .15s ease}
+.open-link:hover{background:#9cc4ff;color:#050508}
+section{padding:4px 24px 14px 73px;overflow-wrap:anywhere;border-top:1px solid rgba(255,255,255,.06)}
+strong{font-size:13.5px;color:#e6e0d2}
+summary:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #e8b86d;outline-offset:2px}
+#legend{font-size:13.5px;color:#848c9e;margin:0 0 14px}
+@media(max-width:680px){
+  summary{grid-template-columns:40px 1fr 16px;gap:6px 10px}
+  .stage{grid-column:2;justify-self:start}
+  .open-link{grid-column:2;justify-self:start;margin-top:4px}
+  .id{align-self:start;padding-top:2px}
+  summary:after{grid-area:1/3}
+  section{padding:10px 16px}
+  .filters>*{flex-basis:100%}
+}
+</style>
+<main><nav><a class="brand" href="index.html"><i>✦</i>Bruno Cerqueira · Computational Science Lab</a><div class="links"><a href="index.html">Início</a><a href="catalogo.html?area=A">Astrofísica</a><a href="catalogo.html?area=E">Engenharia</a><a href="catalogo.html?area=C">Cálculo</a><a href="catalogo.html?area=D">Dados &amp; IA</a><a href="METODO.md">Método</a></div></nav>
+<div class="eyebrow">Computational Science Lab · 4 áreas</div>
+<h1>49 perguntas para investigar</h1>
+<p>Explore 10 demonstrações e veja os 39 temas previstos. Conheça também o <a href="galaxy.html">piloto Galaxy Zoo</a>.</p>
+<div class="area-tabs" id="areaTabs" role="group" aria-label="Filtrar por frente">
+  <button type="button" data-area="" aria-pressed="true">Todas (49)</button>
+  <button type="button" data-area="A" aria-pressed="false">Astrofísica (16)</button>
+  <button type="button" data-area="E" aria-pressed="false">Engenharia (15)</button>
+  <button type="button" data-area="C" aria-pressed="false">Cálculo (8)</button>
+  <button type="button" data-area="D" aria-pressed="false">Dados &amp; IA (10)</button>
+</div>
+<div class="filters"><input id="q" type="search" aria-label="Buscar temas" placeholder="Buscar tema, código ou método">
+<select id="area" aria-label="Selecionar área"><option value="">Todas as áreas</option><option value="D">Ciência de dados e IA</option><option value="A">Astrofísica computacional</option><option value="C">Cálculo aplicado e métodos numéricos</option><option value="E">Engenharia civil computacional</option></select>
+<select id="stage" aria-label="Situação"><option value="">Todas as situações</option><option value="Disponível">Disponível (10)</option><option value="Previsto">Previsto (39)</option></select></div>
+<div class="row"><span id="count" aria-live="polite"></span><button id="priority" aria-pressed="false">Temas em destaque</button><button id="clear">Limpar filtros</button></div>
+<p id="legend"></p>
+<details data-area="A" data-stage="Disponível" data-priority="1" id="A03">
+<summary><span class="id">A03</span><span><b>Como detectar um planeta pelo movimento da estrela?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Mude a excentricidade e observe a órbita e a velocidade radial. Compare a curva em tempo e em fase. <a href="a03.html">Abrir A03</a></p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="2" id="D06">
+<summary><span class="id">D06</span><span><b>Como a mesma galáxia apareceu no treino e na validação?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="3" id="D08">
+<summary><span class="id">D08</span><span><b>Quando um processo gaussiano confunde um sinal com ruído?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="4" id="D07">
+<summary><span class="id">D07</span><span><b>Quanto a incerteza diminui quando reunimos três séries?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="5" id="C07">
+<summary><span class="id">C07</span><span><b>Dois polinômios interpoladores podem descrever a mesma curva?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Compare Lagrange, Newton e Vandermonde e examine os erros entre os nós. <a href="experiments/c/c07.html">Abrir C07</a></p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="6" id="E05">
+<summary><span class="id">E05</span><span><b>Quanto solo precisa ser movimentado?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D01">
+<summary><span class="id">D01</span><span><b>Quando vale a pena pedir revisão humana?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D02">
+<summary><span class="id">D02</span><span><b>Uma confiança de 90% merece confiança?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D03">
+<summary><span class="id">D03</span><span><b>Um JSON válido pode conter a resposta errada?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D04">
+<summary><span class="id">D04</span><span><b>O que muda quando um filtro passa por uma galáxia?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D05">
+<summary><span class="id">D05</span><span><b>O mapa de sensibilidade é estável?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D09">
+<summary><span class="id">D09</span><span><b>Como escolher um rótulo quando os votos se dividem?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="D" data-stage="Previsto" data-priority="0" id="D10">
+<summary><span class="id">D10</span><span><b>O modelo de redshift funciona para objetos mais fracos?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de ciência de dados. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Disponível" data-priority="0" id="A01">
+<summary><span class="id">A01</span><span><b>A que distância está a NGC 2916?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Altere a correção de poeira e compare as estimativas de distância pelo brilho. <a href="index.html">Abrir A01</a></p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A02">
+<summary><span class="id">A02</span><span><b>Como uma galáxia perde gás ao atravessar um aglomerado?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A04">
+<summary><span class="id">A04</span><span><b>Quais bandas ajudam a identificar galáxias emissoras de Lyman-α?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A05">
+<summary><span class="id">A05</span><span><b>Um modelo pode parecer melhor sem mudar?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A06">
+<summary><span class="id">A06</span><span><b>Como estimar a temperatura de uma nuvem de poeira?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A07">
+<summary><span class="id">A07</span><span><b>O que muda ao selecionar núcleos de uma nuvem estelar?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A08">
+<summary><span class="id">A08</span><span><b>Como uma imagem bruta vira uma medida de brilho?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A09">
+<summary><span class="id">A09</span><span><b>Como transformar pixels em comprimentos de onda?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A10">
+<summary><span class="id">A10</span><span><b>Como destacar a corrente estelar GD-1 entre milhares de fontes?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A11">
+<summary><span class="id">A11</span><span><b>Por que a coroa solar não pode permanecer estática?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A12">
+<summary><span class="id">A12</span><span><b>Como ondas MHD e instabilidade de toro governam a atividade solar?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A13">
+<summary><span class="id">A13</span><span><b>Como o espaço-tempo de Schwarzschild curva órbitas e luz?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A14">
+<summary><span class="id">A14</span><span><b>Como o equilíbrio hidrostático e a fusão definem o interior estelar?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A15">
+<summary><span class="id">A15</span><span><b>Quando a Relatividade Geral desestabiliza uma estrela compacta?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="A" data-stage="Previsto" data-priority="0" id="A16">
+<summary><span class="id">A16</span><span><b>A Terra sobrevive à fase de Gigante Vermelha do Sol?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de astrofísica. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C01">
+<summary><span class="id">C01</span><span><b>Por que a integral pode ser zero se há área sombreada?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Inverta os limites e compare a integral com a área geométrica. <a href="experiments/c/c01.html">Abrir C01</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C02">
+<summary><span class="id">C02</span><span><b>Por que o gradiente descendente às vezes diverge?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Varie a escala e o passo de aprendizagem para observar a convergência. <a href="experiments/c/c02.html">Abrir C02</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C03">
+<summary><span class="id">C03</span><span><b>Por quais caminhos um parâmetro altera a perda?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Compare as parcelas da derivada e encontre uma situação em que elas se cancelam. <a href="experiments/c/c03.html">Abrir C03</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C04">
+<summary><span class="id">C04</span><span><b>Quando Newton parece ter convergido cedo demais?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Acompanhe as tangentes e confira a solução de Kepler por bisseção. <a href="experiments/c/c04.html">Abrir C04</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C05">
+<summary><span class="id">C05</span><span><b>Qual caminho é mais íngreme neste terreno?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Gire a direção e compare a inclinação com a norma do gradiente. <a href="experiments/c/c05.html">Abrir C05</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C06">
+<summary><span class="id">C06</span><span><b>Por que a ordem dos pivôs afeta uma solução numérica?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Observe como uma troca de linhas afeta o resíduo de um sistema linear. <a href="experiments/c/c06.html">Abrir C06</a></p></section></details>
+<details data-area="C" data-stage="Disponível" data-priority="0" id="C08">
+<summary><span class="id">C08</span><span><b>Quando a bisseção ganha da secante e de Newton?</b></span><span class="stage">Disponível</span></summary>
+<section><p>Compare os critérios de parada da bisseção, da secante e de Newton. <a href="experiments/c/c08.html">Abrir C08</a></p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E01">
+<summary><span class="id">E01</span><span><b>O modelo prevê a resistência de uma mistura nova?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E02">
+<summary><span class="id">E02</span><span><b>Onde uma carga distribuída se concentra?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E03">
+<summary><span class="id">E03</span><span><b>Como o amortecimento muda a oscilação?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E04">
+<summary><span class="id">E04</span><span><b>O que muda quando uma bacia é impermeabilizada?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E06">
+<summary><span class="id">E06</span><span><b>Quais itens explicam o desvio de um orçamento?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E07">
+<summary><span class="id">E07</span><span><b>O que acontece com o desembolso quando uma etapa atrasa?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E08">
+<summary><span class="id">E08</span><span><b>Como a separação de resíduos altera o destino dos materiais?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E09">
+<summary><span class="id">E09</span><span><b>Por que uma barra esbelta flamba antes de escoar? (Aço vs. Madeira)</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E10">
+<summary><span class="id">E10</span><span><b>Quando o vento inverte tração em compressão numa treliça?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E11">
+<summary><span class="id">E11</span><span><b>Por que inclinar o telhado muda o modo de falha da terça?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E12">
+<summary><span class="id">E12</span><span><b>O que falha primeiro numa ligação parafusada: o parafuso ou a chapa?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E13">
+<summary><span class="id">E13</span><span><b>Substituir areia por PET compensa a perda de resistência do concreto?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E14">
+<summary><span class="id">E14</span><span><b>Como o comprimento da estaca e o solo definem a capacidade de um bloco?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+<details data-area="E" data-stage="Previsto" data-priority="0" id="E15">
+<summary><span class="id">E15</span><span><b>Como a linha neutra decide se uma viga rompe de forma dúctil ou frágil?</b></span><span class="stage">Previsto</span></summary>
+<section><p>Tema previsto para a trilha de engenharia civil. A demonstração ainda não está publicada.</p></section></details>
+</main>
+<script>
+const $=id=>document.getElementById(id),cards=[...document.querySelectorAll('details')];
+const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const legend={"Disponível":"Abra uma demonstração para experimentar os controles.","Previsto":"Estes temas ainda aguardam publicação."};
+const areaTabs=[...document.querySelectorAll('#areaTabs button')];
+for(const card of cards){
+ const sum=card.querySelector('summary');
+ const stageEl=sum&&sum.querySelector('.stage');
+ const firstLink=[...card.querySelectorAll('section a[href]')].find(el=>{
+  const h=el.getAttribute('href')||'';
+  return h && !h.startsWith('http') && !h.startsWith('#') && !h.endsWith('.md');
+ });
+ if(sum&&stageEl&&firstLink&&card.dataset.stage==='Disponível'){
+  const open=document.createElement('a');
+  open.className='open-link';
+  open.href=firstLink.getAttribute('href');
+  open.textContent='Abrir ↗';
+  open.onclick=e=>e.stopPropagation();
+  sum.insertBefore(open,stageEl);
+ }
+}
+function syncAreaTabs(){
+ const cur=$('area').value;
+ for(const btn of areaTabs)btn.setAttribute('aria-pressed',btn.dataset.area===cur?'true':'false');
+}
+function filter(){
+ const terms=norm($('q').value).trim().split(/\s+/).filter(Boolean),a=$('area').value,s=$('stage').value,top=$('priority').getAttribute('aria-pressed')==='true';
+ let count=0;
+ for(const c of cards){
+  c.hidden=!!((a&&a!==c.dataset.area)||(s&&s!==c.dataset.stage)||(top&&c.dataset.priority==='0')||!terms.every(t=>norm(c.textContent).includes(t)));
+  if(!c.hidden)count++;
+ }
+ $('count').textContent=count+' de '+cards.length+' temas';
+ $('legend').textContent=legend[s]||'Selecione uma pergunta para ver os detalhes.';
+ syncAreaTabs();
+}
+for(const btn of areaTabs)btn.onclick=()=>{$('area').value=btn.dataset.area;filter()};
+for(const k of ['q','area','stage'])$(k).oninput=filter;
+$('priority').onclick=()=>{$('priority').setAttribute('aria-pressed',$('priority').getAttribute('aria-pressed')!=='true');filter()};
+$('clear').onclick=()=>{$('area').value=$('stage').value=$('q').value='';$('priority').setAttribute('aria-pressed','false');filter()};
+const urlArea=new URLSearchParams(location.search).get('area');
+if(urlArea&&['A','C','D','E'].includes(urlArea))$('area').value=urlArea;
+filter();const focusCard=cards.find(c=>c.id===location.hash.slice(1));if(focusCard){focusCard.open=true;focusCard.scrollIntoView()}
+</script></html>
