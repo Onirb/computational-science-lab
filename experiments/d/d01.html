@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D01 · Limiar de decisão e revisão humana · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D01">Catálogo</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Quando vale a pena pedir revisão humana?</h1>
+<p>Mova o limiar de aceitação τ sobre extrações sintéticas de documentos fictícios e questões. Compare a cobertura automática, o tamanho da fila de revisão e o custo esperado na validação e no conjunto de teste reservado.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Automatizar decisões com limiar baixo deixa erros caros escaparem; limiar alto demais lota a fila humana e desperdiça o ganho de automação.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Extração documental sintética (200 validação / 200 teste, semente 42) analisando custo esperado quando a revisão humana também pode errar.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Ajuste o custo do erro e o limiar de aceitação para comparar o ótimo encontrado na validação contra o custo real no teste reservado.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros de custo e revisão">
+  <h2>Parâmetros operacionais e escolha de política</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Custo de um erro que escapa: <output id="errCostOut"></output></span>
+      <input type="range" id="errCostInput" min="1" max="100" step="1" value="20">
+    </label>
+    <label class="field">
+      <span>Custo de revisar 1 doc: <output id="revCostOut"></output></span>
+      <input type="range" id="revCostInput" min="0.5" max="40" step="0.5" value="3">
+    </label>
+    <label class="field">
+      <span>Erros corrigidos na revisão (%): <output id="revAccOut"></output></span>
+      <input type="range" id="revAccInput" min="0.5" max="1" step="0.01" value="1">
+    </label>
+    <div class="field">
+      <span>Semente fixa: <b class="mono">42</b></span>
+      <small id="valVsTestNote"></small>
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="expensive_err">Erro caro (20 vs. 3)</button>
+    <button type="button" data-preset="expensive_rev">Revisão cara (5 vs. 12)</button>
+    <button type="button" data-preset="imperfect_rev">Revisão imperfeita (85%)</button>
+    <button type="button" data-preset="apply_opt" class="btn-primary">Aplicar ótimo τ* da validação</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Distribuição dos documentos por escore">
+    <div class="row">
+      <h2>200 documentos de teste por escore de confiança</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">● Acerto</span>
+        <span class="coral">● Erro</span>
+        <span class="gold">│ τ atual</span>
+      </div>
+    </div>
+    <canvas id="recordsCanvas" role="img" aria-label="Dispersão dos 200 registros de teste por escore com divisão entre fila humana e aprovação automática."></canvas>
+    <small id="recordsCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Curva de custo esperado por limiar">
+    <div class="row">
+      <h2>Custo médio por documento em função de τ</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Validação</span>
+        <span class="gold">━ Teste reservado</span>
+      </div>
+    </div>
+    <canvas id="costCanvas" role="img" aria-label="Curvas de custo esperado por documento para validação e teste reservado variando τ de 0 a 1."></canvas>
+    <small id="costCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar limiar τ</button>
+  <input type="range" id="threshRange" min="0" max="1" step="0.01" value="0.75" aria-label="Limiar de aceitação τ">
+  <output id="threshOut" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Custo médio / doc (teste)</span><b id="statCost" class="gold"></b></div>
+  <div><span>Cobertura automática</span><b id="statAuto" class="mint"></b></div>
+  <div><span>Erros que escapam (teste)</span><b id="statErrors" class="coral"></b></div>
+  <div><span>Ótimo na validação (τ*)</span><b id="statOpt" class="mint"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Amostra manual de 10 casos">
+  <div class="row">
+    <h2>Conferência manual dos 10 primeiros casos do teste</h2>
+    <small id="sampleSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Documento fictício</th>
+          <th>Campo</th>
+          <th>Escore</th>
+          <th>Extraído / Gabarito</th>
+          <th>Decisão</th>
+          <th>Custo esperado</th>
+        </tr>
+      </thead>
+      <tbody id="sampleBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Quando compensa revisar e o que muda com revisão imperfeita?</summary>
+  <p>Sob revisão humana perfeita (100% dos erros corrigidos), um registro enviado à fila custa apenas <code>C_rev</code>; um registro aprovado automaticamente que contenha erro custa <code>C_erro</code>. A aprovação automática só compensa quando o risco esperado de erro naquele ponto, <code>(1 − p_acerto(escore)) · C_erro</code>, é menor que <code>C_rev</code>.</p>
+  <p>A revisão corrige uma fração dos erros e preserva os acertos. Cada erro enviado à fila acrescenta <code>(1 − fração corrigida) · C_erro</code> ao custo esperado da revisão.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os 400 registros (200 de validação + 200 de teste reservado) são <strong>100% sintéticos</strong> com semente fixa (<code>42</code>), inspirados em campos de recibos fictícios e questões de Física/Matemática sem uso de documentos reais. Referência conceitual: <a href="https://scikit-learn.org/stable/auto_examples/model_selection/plot_cost_sensitive_learning.html">scikit-learn · Cost-sensitive learning</a>.</p>
+  <p>O modelo assume independência entre documentos, custos lineares por erro/revisão e ausência de capacidade máxima rígida na fila. Para estimar o custo fora da validação, mantenha o limiar escolhido e compare o resultado no teste. Se ajustar o limiar pelo teste, esse conjunto deixa de ser uma avaliação independente.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d01.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const recordsCanvas = $("recordsCanvas");
+const costCanvas = $("costCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let analysis = null;
+let animFrame = 0;
+let animPaused = false;
+
+function drawRecords(res) {
+  const { ctx, w, h } = sizeCanvas(recordsCanvas);
+  const pad = { l: 42, r: 16, t: 18, b: 28 };
+  const rows = res.dataset.test;
+  const tau = res.testMetrics.threshold;
+  const tauOpt = res.valOptimal.bestThreshold;
+
+  const X = (s) => pad.l + s * (w - pad.l - pad.r);
+  const Y = (idx) => pad.t + ((idx + 0.5) / rows.length) * (h - pad.t - pad.b);
+
+  // Shading review vs auto regions
+  const xTau = X(tau);
+  ctx.fillStyle = "rgba(255, 158, 125, 0.08)";
+  ctx.fillRect(pad.l, pad.t, Math.max(0, xTau - pad.l), h - pad.t - pad.b);
+  ctx.fillStyle = "rgba(128, 226, 211, 0.08)";
+  ctx.fillRect(xTau, pad.t, Math.max(0, w - pad.r - xTau), h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+    const px = X(s);
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(fmt(s, 2), px, h - 10);
+  }
+
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    ctx.fillStyle = r.isCorrect ? "#80e2d3" : "#ff9e7d";
+    ctx.beginPath();
+    ctx.arc(X(r.score), Y(i), 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Optimal threshold line
+  const xOpt = X(tauOpt);
+  ctx.strokeStyle = "#80e2d3";
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(xOpt, pad.t);
+  ctx.lineTo(xOpt, h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Current threshold line
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(xTau, pad.t);
+  ctx.lineTo(xTau, h - pad.b);
+  ctx.stroke();
+
+  $("recordsCaption").textContent =
+    `Fila humana (score < ${fmt(tau, 2)}): ${res.testMetrics.reviewCount} docs (${res.testMetrics.reviewInitiallyWrong} erros interceptáveis). ` +
+    `Aprovação automática: ${res.testMetrics.autoCount} docs (${res.testMetrics.autoErrors} erros).`;
+}
+
+function drawCostCurve(res) {
+  const { ctx, w, h } = sizeCanvas(costCanvas);
+  const pad = { l: 48, r: 16, t: 18, b: 28 };
+  const valCurve = res.valOptimal.curve;
+  const testCurve = res.testOptimalCurve;
+
+  let yMax = 1;
+  for (let i = 0; i < valCurve.length; i++) {
+    yMax = Math.max(yMax, valCurve[i].costPerDoc, testCurve[i].costPerDoc);
+  }
+  yMax *= 1.1;
+
+  const X = (t) => pad.l + t * (w - pad.l - pad.r);
+  const Y = (c) => h - pad.b - (c / yMax) * (h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = (yMax * i) / 4;
+    const py = Y(v);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(w - pad.r, py);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(v, 1), pad.l - 6, py + 4);
+  }
+  ctx.textAlign = "center";
+  for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+    ctx.fillText(fmt(s, 2), X(s), h - 10);
+  }
+
+  const plot = (curve, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.1;
+    ctx.beginPath();
+    curve.forEach((p, idx) => {
+      const px = X(p.threshold);
+      const py = Y(p.costPerDoc);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  };
+  plot(valCurve, "#80e2d3");
+  plot(testCurve, "#ffd18c");
+
+  const cur = res.testMetrics;
+  ctx.fillStyle = "#ffd18c";
+  ctx.beginPath();
+  ctx.arc(X(cur.threshold), Y(cur.costPerDoc), 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  $("costCaption").textContent =
+    `Em τ* = ${fmt(res.valOptimal.bestThreshold, 2)} (escolhido na validação), o custo médio no teste reservado é ${fmt(res.testAtValOpt.costPerDoc, 2)} / doc.`;
+}
+
+function render() {
+  try {
+    const threshold = Number($("threshRange").value);
+    const errorCost = Number($("errCostInput").value);
+    const reviewCost = Number($("revCostInput").value);
+    const reviewAccuracy = Number($("revAccInput").value);
+
+    $("threshOut").textContent = `τ = ${fmt(threshold, 2)}`;
+    $("errCostOut").textContent = fmt(errorCost, 1);
+    $("revCostOut").textContent = fmt(reviewCost, 1);
+    $("revAccOut").textContent = `${fmt(reviewAccuracy * 100, 0)}%`;
+
+    analysis = D01.analyzePolicy({ seed: 42, threshold, errorCost, reviewCost, reviewAccuracy });
+    showError("");
+
+    const tm = analysis.testMetrics;
+    $("statCost").textContent = `${fmt(tm.costPerDoc, 2)} / doc`;
+    $("statAuto").textContent = `${fmt(tm.autoRate * 100, 1)}% (${tm.autoCount})`;
+    $("statErrors").textContent = `${fmt(tm.escapedErrors, 2)} (${fmt((tm.escapedErrors / tm.n) * 100, 1)}%)`;
+    $("statOpt").textContent = `τ* = ${fmt(analysis.valOptimal.bestThreshold, 2)}`;
+    $("valVsTestNote").textContent =
+      `Validação: ${fmt(analysis.valMetrics.costPerDoc, 2)} / doc · Teste: ${fmt(tm.costPerDoc, 2)} / doc.`;
+
+    const sampleSum = analysis.sampleRows.reduce((a, b) => a + b.individualCost, 0);
+    $("sampleSummary").textContent = `Soma nos 10 casos: ${fmt(sampleSum, 2)} (${fmt(sampleSum / 10, 2)} / doc).`;
+    $("sampleBody").innerHTML = analysis.sampleRows
+      .map((r) => {
+        const cls = r.decision === "Auto" ? (r.isCorrect ? "ok" : "bad") : "";
+        return `<tr>
+          <td class="mono">${r.id}</td>
+          <td>${r.docType}</td>
+          <td class="mono">${r.field}</td>
+          <td class="num">${fmt(r.score, 2)}</td>
+          <td>${r.isCorrect ? `<span class="mint">${r.extracted}</span>` : `<span class="coral">${r.extracted}</span> <small>(esperado: ${r.expected})</small>`}</td>
+          <td><span class="badge ${cls}">${r.decision}</span></td>
+          <td class="num">${fmt(r.individualCost, 2)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    drawRecords(analysis);
+    drawCostCurve(analysis);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar limiar τ";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  let startVal = animPaused ? Number($("threshRange").value) : 0;
+  if (startVal >= 1) startVal = 0;
+  const startTime = performance.now();
+  const duration = 3600 * (1 - startVal);
+  animPaused = false;
+  $("play").textContent = "Pausar";
+  const tick = (now) => {
+    const frac = duration > 0 ? Math.min(1, (now - startTime) / duration) : 1;
+    $("threshRange").value = (startVal + (1 - startVal) * frac).toFixed(2);
+    render();
+    if (frac >= 1) { stopAnim(); return; }
+    animFrame = requestAnimationFrame(tick);
+  };
+  animFrame = requestAnimationFrame(tick);
+};
+
+for (const id of ["threshRange", "errCostInput", "revCostInput", "revAccInput"]) {
+  $(id).addEventListener("input", () => { stopAnim(); render(); });
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stopAnim();
+    const p = btn.dataset.preset;
+    if (p === "expensive_err") {
+      $("errCostInput").value = 20; $("revCostInput").value = 3; $("revAccInput").value = 1; $("threshRange").value = 0.75;
+    } else if (p === "expensive_rev") {
+      $("errCostInput").value = 5; $("revCostInput").value = 12; $("revAccInput").value = 1; $("threshRange").value = 0.25;
+    } else if (p === "imperfect_rev") {
+      $("errCostInput").value = 20; $("revCostInput").value = 3; $("revAccInput").value = 0.85;
+    } else if (p === "apply_opt" && analysis) {
+      $("threshRange").value = analysis.valOptimal.bestThreshold.toFixed(2);
+    }
+    render();
+  });
+});
+
+$("resetBtn").onclick = () => {
+  stopAnim();
+  $("threshRange").value = 0.75;
+  $("errCostInput").value = 20;
+  $("revCostInput").value = 3;
+  $("revAccInput").value = 1;
+  render();
+};
+
+new ResizeObserver(() => {
+  if (analysis) { drawRecords(analysis); drawCostCurve(analysis); }
+}).observe(recordsCanvas);
+
+render();
+</script>
+</html>
