@@ -58,6 +58,12 @@ Explore um caso em que Newton alterna entre dois pontos. Depois, compare os trê
 
 **[Executar C08 no navegador](https://onirb.github.io/computational-science-lab/experiments/c/c08.html)** · [Código](experiments/c/c08.js) · [Testes](tests/c08.test.mjs)
 
+### D01 · Quando vale a pena pedir revisão humana?
+
+Ajuste os custos de erro e revisão e observe como muda o limiar de aceitação automática. Escolha o limiar nos 200 registros de validação e avalie o custo nos 200 registros de teste. Os dados são sintéticos e reproduzíveis com a semente 42.
+
+**[Executar D01 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d01.html)** · [Código](experiments/d/d01.js) · [Testes](tests/d01.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
@@ -82,7 +88,7 @@ Se uma galáxia parece dez vezes mais brilhante que outra, a distância também 
 
 [Executar A01 no navegador](https://onirb.github.io/computational-science-lab/) · **[Guia do A01 e equações](docs/a01/README.md)** · [Código da demonstração](index.html) · [Testes](teste.mjs)
 
-Para executar offline, baixe o repositório em **Code → Download ZIP**, extraia os arquivos e abra `index.html` no navegador. Não há dependências para a animação. Para verificar os cálculos, use `node --test teste.mjs science.test.mjs` na raiz com Node.js 20 ou superior.
+Para executar offline, baixe o repositório em **Code → Download ZIP**, extraia os arquivos e abra `index.html` no navegador. Não há dependências para a animação. Para verificar os cálculos, use `node --test teste.mjs science.test.mjs galaxy.test.mjs tests/*.test.mjs` na raiz com Node.js 24.
 
 ## O que você vai encontrar
 
