@@ -21,12 +21,15 @@ test('Catálogo · apenas demonstrações disponíveis ganham atalhos locais', (
   for (const [, , stage, id, body] of cards) {
     const path = body.match(/href="([^"]+)"/)?.[1];
     assert.equal(Boolean(path), stage === 'Disponível', id);
-    if (path) assert.ok(read(path).includes('<canvas'), path);
+    if (id === 'D03') {
+      assert.equal(path, 'experiments/d/d03.html');
+      assert.match(read(path), /<textarea id="jsonInput"/);
+    } else if (path) assert.ok(read(path).includes('<canvas'), path);
   }
 });
 
 test('Navegação · dependências locais existem com a grafia exata', () => {
-  const pages = ['index.html', 'a03.html', 'catalogo.html', 'galaxy.html', 'experiments/d/d01.html',
+  const pages = ['index.html', 'a03.html', 'catalogo.html', 'galaxy.html', 'experiments/d/d01.html', 'experiments/d/d02.html', 'experiments/d/d03.html',
     ...Array.from({length: 8}, (_, i) => 'experiments/c/c0' + (i+1) + '.html')];
   for (const page of pages) {
     for (const [, ref] of read(page).matchAll(/(?:href|src)="([^"]+)"/g)) {
