@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D03 · JSON válido vs. conteúdo correto · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<style>
+.docBox { background: #0b1623; border: 1px solid #25384c; border-radius: 10px; padding: 12px; margin-top: 8px; }
+.docLine { padding: 6px 8px; border-radius: 6px; margin: 4px 0; border-left: 3px solid transparent; }
+.docLine.active { background: #142b40; border-left-color: #ffd18c; }
+.docLine b { color: #80e2d3; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; margin-right: 6px; }
+textarea.jsonEdit {
+  width: 100%;
+  min-height: 150px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid #476279;
+  background: #0b1623;
+  color: #f6f4ec;
+  font: 13px/1.45 ui-monospace, Consolas, monospace;
+  resize: vertical;
+}
+</style>
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D03">Catálogo</a>
+    <a href="d02.html">← D02</a>
+    <a href="d01.html">D01 · Revisão</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Um JSON válido pode conter a resposta errada?</h1>
+<p>Inspecione extrações estruturadas sobre um recibo fictício e uma questão de Física. Troque uma data ou esqueça um fator numérico sem quebrar o formato JSON para observar a validação estrutural passar enquanto a avaliação semântica falha silenciosamente.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Um JSON pode passar 100% na validação de esquema (tipos e chaves corretos) e ainda entregar uma data trocada ou unidade errada.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Avaliação sintética de extração estruturada (recibo fictício e questão de Física em 5 repetições), inspirada no benchmark LLMStructBench.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Troque o documento, clique em perturbar campos sem quebrar o schema e compare aprovação estrutural contra acerto semântico.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Documento e perturbações">
+  <div class="controls controls-3">
+    <label class="field">
+      <span>Documento sintético</span>
+      <select id="docSelect">
+        <option value="receipt">Recibo fictício (REC-2026-0419)</option>
+        <option value="physics">Questão de Física (FIS-104)</option>
+      </select>
+    </label>
+    <div class="field">
+      <span>Animação de evidência</span>
+      <button type="button" id="play">Animar trechos</button>
+    </div>
+    <div class="field">
+      <span>Controle JSON</span>
+      <button type="button" id="applyJsonBtn" class="btn-primary">Validar JSON editado</button>
+    </div>
+  </div>
+  <div id="presetBar" class="presets"></div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid" style="margin-top:14px">
+  <section class="panel" aria-label="Texto de origem e JSON extraído">
+    <h2 id="docTitle">Documento e trechos de evidência</h2>
+    <div id="docLines" class="docBox"></div>
+    <label class="field" style="margin-top:14px">
+      <span>Saída JSON recebida do extrator/LLM (editável para testes)</span>
+      <textarea id="jsonInput" class="jsonEdit" spellcheck="false"></textarea>
+    </label>
+  </section>
+
+<div class="stats">
+  <div><span>Conformidade ao schema</span><b id="statSchema"></b></div>
+  <div><span>Acerto por campo</span><b id="statAccuracy" class="gold"></b></div>
+  <div><span>Falha silenciosa</span><b id="statSilent"></b></div>
+  <div><span>Consistência (5 execuções)</span><b id="statConsistency" class="mint"></b></div>
+</div>
+
+  <section class="panel" aria-label="Avaliação por campo e repetições">
+    <h2>1. Validação estrutural vs. acerto por campo</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Campo</th><th>Gabarito</th><th>Extraído</th><th>Schema</th><th>Conteúdo</th></tr>
+        </thead>
+        <tbody id="fieldBody"></tbody>
+      </table>
+    </div>
+
+    <h2 style="margin-top:18px">2. Consistência em 5 execuções simuladas</h2>
+    <small id="consistencyNote"></small>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Execução</th><th>Schema</th><th>Conteúdo</th><th>Observação</th></tr>
+        </thead>
+        <tbody id="runsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<details>
+  <summary>Por que validar apenas JSON/Pydantic não garante resposta correta?</summary>
+  <p>Validadores de esquema garantem tipo, formato e obrigatoriedade (<code>data</code> em <code>AAAA-MM-DD</code>, <code>valor</code> numérico positivo), mas não verificam se o modelo escolheu a data de vencimento no lugar da quitação, somou um subtotal errado ou esqueceu o fator <code>1/2</code> na energia cinética <code>(1/2) m v²</code>.</p>
+  <p>Da mesma forma, consistência alta entre execuções repetidas mostra estabilidade do modelo, não correção factual: o modelo pode repetir consistentemente o mesmo erro sem quebrar o contrato JSON.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Todos os documentos, gabaritos e as 5 execuções simuladas por cenário são <strong>100% sintéticos</strong> e determinísticos, criados especificamente para este laboratório sem chamadas pagas nem conteúdo de terceiros. Referência: <a href="https://arxiv.org/abs/2602.14743">LLMStructBench</a>.</p>
+  <p>A validação estrutural confere tipos e campos. A comparação com o gabarito identifica valores incorretos que passam nessa primeira etapa. As cinco execuções são fixas e independentes do JSON editado.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d03.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 0) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let currentDocId = "receipt";
+let highlightIdx = -1;
+let animTimer = 0;
+
+function renderDocLines() {
+  const doc = D03.getDocument(currentDocId);
+  $("docTitle").textContent = doc.title;
+  $("docLines").innerHTML = doc.lines
+    .map((ln, idx) => `<div class="docLine ${idx === highlightIdx ? "active" : ""}"><b>${ln.label}</b>${ln.text}</div>`)
+    .join("");
+}
+
+function renderPresets() {
+  const doc = D03.getDocument(currentDocId);
+  $("presetBar").innerHTML = Object.entries(doc.presets)
+    .map(([key, p]) => `<button type="button" data-preset="${key}">${p.label}</button>`)
+    .join("");
+
+  $("presetBar").querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const preset = doc.presets[btn.dataset.preset];
+      $("jsonInput").value = JSON.stringify(preset.payload, null, 2);
+      evaluateCurrent();
+    });
+  });
+}
+
+function evaluateCurrent() {
+  const ev = D03.evaluateExtraction(currentDocId, $("jsonInput").value);
+  const cons = D03.evaluateConsistency(currentDocId);
+
+  $("statSchema").textContent = ev.schemaValid ? "Válido" : "Inválido";
+  $("statSchema").className = ev.schemaValid ? "mint" : "coral";
+  $("statAccuracy").textContent = `${ev.correctFields} / ${ev.totalFields} (${fmt(ev.fieldAccuracy * 100)}%)`;
+
+  if (ev.silentFailure) {
+    $("statSilent").textContent = "SIM · erro oculto";
+    $("statSilent").className = "coral";
+  } else if (!ev.schemaValid) {
+    $("statSilent").textContent = "Bloqueado no schema";
+    $("statSilent").className = "gold";
+  } else {
+    $("statSilent").textContent = "Não · conteúdo OK";
+    $("statSilent").className = "mint";
+  }
+
+  $("statConsistency").textContent =
+    `Acordo ${fmt(cons.majorityAgreementRate * 100)}% · Acerto ${fmt(cons.contentPassRate * 100)}%`;
+
+  if (!ev.schemaValid) {
+    showError(`Erro estrutural de schema: ${ev.schemaErrors.join(" ")}`);
+  } else if (ev.silentFailure) {
+    showError("Schema JSON 100% válido, mas há erro semântico nos valores extraídos (falha silenciosa).");
+  } else {
+    showError("");
+  }
+
+  $("fieldBody").replaceChildren(...ev.fields.map(f => {
+    const row = document.createElement("tr");
+    for (const value of [f.key, f.expected, f.got]) {
+      const cell = row.insertCell();
+      cell.className = "mono";
+      cell.textContent = value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
+    }
+    for (const [ok, label] of [[f.schemaOk, f.schemaOk ? "OK" : "Falha"], [f.contentOk, f.contentOk ? "Correto" : "Errado"]]) {
+      const badge = document.createElement("span");
+      badge.className = "badge " + (ok ? "ok" : "bad");
+      badge.textContent = label;
+      row.insertCell().append(badge);
+    }
+    return row;
+  }));
+  $("consistencyNote").textContent =
+    `Schema OK em ${fmt(cons.schemaPassRate * 100)}% · Conteúdo exato em ${fmt(cons.contentPassRate * 100)}% · Falha silenciosa em ${fmt(cons.silentFailureRate * 100)}%.`;
+
+  $("runsBody").innerHTML = cons.evaluated
+    .map((r) => `<tr>
+      <td class="mono">#${r.run}</td>
+      <td><span class="badge ${r.schemaValid ? "ok" : "bad"}">${r.schemaValid ? "Válido" : "Inválido"}</span></td>
+      <td><span class="badge ${r.exactMatch ? "ok" : "bad"}">${r.exactMatch ? "Exato" : `${r.correctFields}/${r.totalFields}`}</span></td>
+      <td>${r.silentFailure ? '<span class="coral">Passou no schema com erro de conteúdo</span>' : '<span class="mint">Consistente com o gabarito</span>'}</td>
+    </tr>`)
+    .join("");
+}
+
+function loadDoc(docId) {
+  currentDocId = docId;
+  highlightIdx = -1;
+  const doc = D03.getDocument(docId);
+  renderDocLines();
+  renderPresets();
+  $("jsonInput").value = JSON.stringify(doc.presets.correct.payload, null, 2);
+  evaluateCurrent();
+}
+
+function stopAnim() {
+  if (animTimer) {
+    clearInterval(animTimer);
+    animTimer = 0;
+  }
+  $("play").textContent = "Animar trechos";
+}
+
+$("play").onclick = () => {
+  if (animTimer) {
+    stopAnim();
+    return;
+  }
+  const doc = D03.getDocument(currentDocId);
+  highlightIdx = 0;
+  renderDocLines();
+  $("play").textContent = "Pausar trechos";
+  animTimer = setInterval(() => {
+    highlightIdx++;
+    if (highlightIdx >= doc.lines.length) {
+      highlightIdx = -1;
+      renderDocLines();
+      stopAnim();
+      return;
+    }
+    renderDocLines();
+  }, 850);
+};
+
+$("docSelect").addEventListener("change", () => {
+  stopAnim();
+  loadDoc($("docSelect").value);
+});
+$("applyJsonBtn").addEventListener("click", evaluateCurrent);
+
+loadDoc("receipt");
+</script>
+</html>

@@ -70,6 +70,12 @@ Compare a confiança prevista com a frequência de acertos. Varie o tamanho da a
 
 **[Executar D02 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d02.html)** · [Código](experiments/d/d02.js) · [Testes](tests/d02.test.mjs)
 
+### D03 · Validação semântica de JSON
+
+Edite o JSON de um recibo ou de uma questão de física. Compare a validade da estrutura com a exatidão de cada campo e examine cinco execuções simuladas.
+
+**[Executar D03 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d03.html)** · [Código](experiments/d/d03.js) · [Testes](tests/d03.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
