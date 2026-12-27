@@ -64,6 +64,12 @@ Ajuste os custos de erro e revisão e observe como muda o limiar de aceitação 
 
 **[Executar D01 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d01.html)** · [Código](experiments/d/d01.js) · [Testes](tests/d01.test.mjs)
 
+### D02 · Calibração de probabilidades
+
+Compare a confiança prevista com a frequência de acertos. Varie o tamanho da amostra e o número de faixas para ver como o ECE e o Brier Score respondem.
+
+**[Executar D02 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d02.html)** · [Código](experiments/d/d02.js) · [Testes](tests/d02.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D02 · Calibração de confiança e shift · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D02">Catálogo</a>
+    <a href="d01.html">← D01</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Uma confiança de 90% merece confiança?</h1>
+<p>Agrupe previsões simuladas por faixa de escore, compare a confiança média informada com a frequência observada de acertos e teste o efeito de superconfiança e mudança de distribuição (<em>shift</em>) entre treino e produção.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Um modelo pode exibir confiança nominal de 90% e acertar apenas 65% na prática — especialmente quando a distribuição dos dados muda em produção.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Diagnóstico de calibração probabilística (ECE e Brier Score) com previsões logísticas simuladas (semente 102) sob shift de domínio.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Aumente o shift de distribuição e varie o cenário para ver as barras da curva de confiabilidade se afastarem da diagonal ideal.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Configuração da simulação">
+  <h2>Cenário de calibração e resolução das faixas</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Cenário do modelo</span>
+      <select id="scenarioSelect">
+        <option value="overconfident">Superconfiante (T = 0,45)</option>
+        <option value="calibrated">Calibrado (T = 1,0)</option>
+        <option value="underconfident">Subconfiante (T = 2,2)</option>
+        <option value="shifted">Calibrado no treino + shift (+1,2)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Número de faixas: <output id="binsOut"></output></span>
+      <input type="range" id="binsRange" min="5" max="15" step="1" value="10">
+    </label>
+    <label class="field">
+      <span>Amostras simuladas: <output id="sizeOut"></output></span>
+      <input type="range" id="sizeRange" min="200" max="3000" step="100" value="1000">
+    </label>
+    <div class="field">
+      <span>Resumo global</span>
+      <small id="globalNote"></small>
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="calibrated">Calibrado</button>
+    <button type="button" data-preset="overconfident">Superconfiante</button>
+    <button type="button" data-preset="underconfident">Subconfiante</button>
+    <button type="button" data-preset="shifted">Shift de domínio</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Curva de confiabilidade">
+    <div class="row">
+      <h2>Curva de confiabilidade (calibração)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">┄ Diagonal ideal (y = x)</span>
+        <span class="gold">● Frequência observada</span>
+        <span class="coral">■ Desvio</span>
+      </div>
+    </div>
+    <canvas id="reliabilityCanvas" role="img" aria-label="Diagrama de confiabilidade comparando confiança prevista e frequência observada de acertos em cada faixa."></canvas>
+    <small id="relCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Distribuição de amostras por faixa">
+    <div class="row">
+      <h2>Tamanho dos grupos por faixa de escore</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Faixa populosa</span>
+        <span class="coral">■ Faixa pequena (&lt; 30)</span>
+      </div>
+    </div>
+    <canvas id="histCanvas" role="img" aria-label="Histograma mostrando quantas amostras caíram em cada faixa de confiança prevista."></canvas>
+    <small id="histCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar shift de domínio</button>
+  <input type="range" id="shiftRange" min="0" max="2.5" step="0.05" value="0" aria-label="Deslocamento de distribuição (shift)">
+  <output id="shiftOut" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Acerto com confiança ≥ 90%</span><b id="statHighAcc" class="coral"></b></div>
+  <div><span>ECE (erro esperado)</span><b id="statEce" class="gold"></b></div>
+  <div><span>Brier Score</span><b id="statBrier" class="mint"></b></div>
+  <div><span>Amostras com escore ≥ 90%</span><b id="statHighCount"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Contagem independente por faixa">
+  <div class="row">
+    <h2>Contagens independentes por faixa de escore</h2>
+    <small id="tableSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Faixa de escore</th>
+          <th>Amostras (n<sub>k</sub>)</th>
+          <th>Acertos</th>
+          <th>Confiança média</th>
+          <th>Frequência observada</th>
+          <th>Desvio |obs − conf|</th>
+        </tr>
+      </thead>
+      <tbody id="binsBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Como ler ECE, Brier Score e o tamanho dos grupos?</summary>
+  <p>Um modelo está bem calibrado quando previsões com escore médio de 90% acertam cerca de 90% das vezes. O <strong>ECE</strong> (<em>Expected Calibration Error</em>) pondera o desvio absoluto <code>|acerto − confiança|</code> pelo tamanho de cada faixa; já grupos com poucas amostras (barras corais no histograma) produzem frequências observadas ruidosas que não devem sustentar automação sem mais coleta.</p>
+  <p>Nesta simulação, o deslocamento reduz a probabilidade real de acerto sem alterar as previsões. Por isso, um modelo antes calibrado pode ficar superconfiante. O cenário de mudança de domínio já inclui um deslocamento de 1,2 somado ao valor do controle. Outras mudanças podem ter efeitos diferentes.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>A simulação usa a semente 102 e sorteios de Bernoulli. O Brier Score é a média dos quadrados das diferenças entre probabilidades previstas e resultados binários. Ele independe das faixas usadas no ECE.</p>
+  <p>Referência conceitual: <a href="https://scikit-learn.org/stable/auto_examples/calibration/plot_calibration_curve.html">scikit-learn · Calibration curves</a>. Veja também <a href="d01.html">D01</a>.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d02.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const reliabilityCanvas = $("reliabilityCanvas");
+const histCanvas = $("histCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 3) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let res = null;
+let animFrame = 0;
+let animPaused = false;
+
+function drawReliability(res) {
+  const { ctx, w, h } = sizeCanvas(reliabilityCanvas);
+  const pad = { l: 48, r: 18, t: 18, b: 30 };
+  const X = (v) => pad.l + v * (w - pad.l - pad.r);
+  const Y = (v) => h - pad.b - v * (h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (const t of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+    const px = X(t);
+    const py = Y(t);
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, h - pad.b);
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(w - pad.r, py);
+    ctx.stroke();
+
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(fmt(t, 1), px, h - 10);
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(t, 1), pad.l - 6, py + 4);
+  }
+
+  // Diagonal y = x
+  ctx.strokeStyle = "#80e2d3";
+  ctx.setLineDash([5, 4]);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  ctx.lineTo(X(1), Y(1));
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const validBins = res.calibration.bins.filter((b) => b.count > 0);
+  // Error segments against diagonal
+  for (const b of validBins) {
+    const px = X(b.meanConfidence);
+    const pyObs = Y(b.empiricalAccuracy);
+    const pyIdeal = Y(b.meanConfidence);
+    ctx.strokeStyle = "rgba(255, 158, 125, 0.7)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px, pyIdeal);
+    ctx.lineTo(px, pyObs);
+    ctx.stroke();
+  }
+
+  // Polyline & points
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  validBins.forEach((b, i) => {
+    const px = X(b.meanConfidence);
+    const py = Y(b.empiricalAccuracy);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
+
+  for (const b of validBins) {
+    ctx.fillStyle = "#ffd18c";
+    ctx.beginPath();
+    ctx.arc(X(b.meanConfidence), Y(b.empiricalAccuracy), 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  $("relCaption").textContent =
+    `Shift efetivo: ${fmt(res.effectiveShift, 2)} · Acerto global: ${fmt(res.calibration.overallAccuracy * 100, 1)}% vs. confiança média: ${fmt(res.calibration.meanConfidence * 100, 1)}%.`;
+}
+
+function drawHist(res) {
+  const { ctx, w, h } = sizeCanvas(histCanvas);
+  const pad = { l: 48, r: 18, t: 18, b: 30 };
+  const bins = res.calibration.bins;
+  const maxC = Math.max(10, ...bins.map((b) => b.count)) * 1.1;
+  const slotW = (w - pad.l - pad.r) / bins.length;
+  const Y = (c) => h - pad.b - (c / maxC) * (h - pad.t - pad.b);
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = Math.round((maxC * i) / 4);
+    const py = Y(v);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(w - pad.r, py);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(String(v), pad.l - 6, py + 4);
+  }
+
+  bins.forEach((b, i) => {
+    const bx = pad.l + i * slotW + 3;
+    const bw = Math.max(4, slotW - 6);
+    const by = Y(b.count);
+    const bh = h - pad.b - by;
+    ctx.fillStyle = b.count < 30 ? "#ff9e7d" : "#80e2d3";
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    if (bins.length <= 10 || i % 2 === 0) {
+      ctx.fillText(fmt(b.lo, 1), bx + bw / 2, h - 10);
+    }
+  });
+
+  const smallCount = bins.filter((b) => b.count < 30).length;
+  $("histCaption").textContent = `${smallCount} faixa(s) com menos de 30 amostras (maior incerteza estatística).`;
+}
+
+function render() {
+  try {
+    const scenario = $("scenarioSelect").value;
+    const shift = Number($("shiftRange").value);
+    const bins = Number($("binsRange").value);
+    const sampleSize = Number($("sizeRange").value);
+
+    $("shiftOut").textContent = `shift = ${fmt(shift, 2)}`;
+    $("binsOut").textContent = String(bins);
+    $("sizeOut").textContent = String(sampleSize);
+
+    res = D02.analyzeCalibration({ scenario, shift, bins, sampleSize, seed: 102 });
+    showError("");
+
+    const cal = res.calibration;
+    const hc = cal.highConf;
+    $("statHighAcc").textContent =
+      hc.count > 0 ? `${fmt(hc.empiricalAccuracy * 100, 1)}% (esp. ${fmt(hc.meanConfidence * 100, 1)}%)` : "Sem amostras";
+    $("statEce").textContent = fmt(cal.ece, 4);
+    $("statBrier").textContent = fmt(cal.brier, 4);
+    $("statHighCount").textContent = `${hc.correctCount} / ${hc.count}`;
+    $("globalNote").textContent = `MCE (pior faixa) = ${fmt(cal.mce, 3)} · N = ${cal.n}`;
+
+    $("tableSummary").textContent = `Soma verificada: ${cal.totalCorrect} acertos em ${cal.n} previsões.`;
+    $("binsBody").innerHTML = cal.bins
+      .map((b) => {
+        const rangeTxt = `[${fmt(b.lo, 2)}, ${fmt(b.hi, 2)}${b.index === cal.bins.length - 1 ? "]" : ")"}`;
+        return `<tr>
+          <td class="mono">${rangeTxt}</td>
+          <td class="num">${b.count}</td>
+          <td class="num">${b.correctCount}</td>
+          <td class="num">${b.meanConfidence !== null ? `${fmt(b.meanConfidence * 100, 1)}%` : "—"}</td>
+          <td class="num">${b.empiricalAccuracy !== null ? `${fmt(b.empiricalAccuracy * 100, 1)}%` : "—"}</td>
+          <td class="num">${b.gap !== null ? fmt(b.gap, 4) : "—"}</td>
+        </tr>`;
+      })
+      .join("");
+
+    drawReliability(res);
+    drawHist(res);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar shift de domínio";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  let startVal = animPaused ? Number($("shiftRange").value) : 0;
+  if (startVal >= 2.5) startVal = 0;
+  const startTime = performance.now();
+  const duration = 3600 * ((2.5 - startVal) / 2.5);
+  animPaused = false;
+  $("play").textContent = "Pausar";
+  const tick = (now) => {
+    const frac = duration > 0 ? Math.min(1, (now - startTime) / duration) : 1;
+    $("shiftRange").value = (startVal + (2.5 - startVal) * frac).toFixed(2);
+    render();
+    if (frac >= 1) { stopAnim(); return; }
+    animFrame = requestAnimationFrame(tick);
+  };
+  animFrame = requestAnimationFrame(tick);
+};
+
+for (const id of ["scenarioSelect", "shiftRange", "binsRange", "sizeRange"]) {
+  $(id).addEventListener("input", () => { stopAnim(); render(); });
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stopAnim();
+    const p = btn.dataset.preset;
+    $("scenarioSelect").value = p;
+    $("shiftRange").value = p === "shifted" ? 0.8 : 0;
+    render();
+  });
+});
+
+$("resetBtn").onclick = () => {
+  stopAnim();
+  $("scenarioSelect").value = "overconfident";
+  $("shiftRange").value = 0;
+  $("binsRange").value = 10;
+  $("sizeRange").value = 1000;
+  render();
+};
+
+new ResizeObserver(() => {
+  if (res) { drawReliability(res); drawHist(res); }
+}).observe(reliabilityCanvas);
+
+render();
+</script>
+</html>
