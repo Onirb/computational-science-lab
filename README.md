@@ -82,6 +82,12 @@ Deslize um filtro 3×3 sobre uma galáxia sintética ou uma grade 5×5. Compare 
 
 **[Executar D04 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d04.html)** · [Código](experiments/d/d04.js) · [Testes](tests/d04.test.mjs)
 
+### D07 · Inferência bayesiana e MCMC
+
+Combine até três espectros sintéticos. Compare a estimativa por grade numérica com três cadeias de Metropolis-Hastings e investigue o efeito de um deslocamento Doppler.
+
+**[Executar D07 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d07.html)** · [Código](experiments/d/d07.js) · [Testes](tests/d07.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.

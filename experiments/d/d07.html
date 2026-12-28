@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D07 · Inferência bayesiana e MCMC · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D07">Catálogo</a>
+    <a href="d01.html">D01</a>
+    <a href="d02.html">D02</a>
+    <a href="d03.html">D03</a>
+    <a href="d04.html">D04 · Filtro 3×3</a>
+    <a href="d07.html" class="active">D07 · MCMC</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Quanto a incerteza diminui quando reunimos três séries?</h1>
+<p>Acrescente uma série espectral de cada vez (101 pontos em 80–120 MHz) para observar o estreitamento da distribuição posterior de <code>ν₀</code>. Compare a integração numérica em grade com três cadeias de Metropolis-Hastings e teste o que acontece quando as séries têm deslocamentos Doppler distintos.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Combinar múltiplas séries reduz a incerteza da inferência bayesiana, mas um erro sutil no critério de aceitação de Metropolis–Hastings distorce toda a posterior.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Três séries sintéticas (101 pontos cada) comparando grade numérica, três cadeias MCMC (diagnóstico R̂) e auditoria de um script R de 2022.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Ligue a opção de bug histórico para ver as cadeias se desviarem da grade numérica e compare as evidências M1, M2.1 e M2.2.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Controles bayesianos e MCMC">
+  <h2>Cenário físico, priori e parâmetros do amostrador</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Cenário das três séries</span>
+      <select id="scenarioSelect">
+        <option value="stationary">Estacionário (ν₀ = 100 MHz)</option>
+        <option value="moving">Movimento (Doppler distinto)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Priori sobre ν₀</span>
+      <select id="priorSelect">
+        <option value="uniform">Uniforme em [80, 120] MHz</option>
+        <option value="jeffreys">Jeffreys (1 / [ν₀ ln(120/80)])</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Passo da proposta MCMC: <output id="stepSdOut"></output></span>
+      <input type="range" id="stepSdInput" min="0.02" max="1.0" step="0.02" value="0.12">
+    </label>
+    <label class="field">
+      <span>Semente base: <output id="seedOut"></output></span>
+      <input type="number" id="seedInput" min="1" max="99999" step="1" value="101">
+    </label>
+  </div>
+  <label class="check" style="margin-top:10px;display:flex;align-items:center;gap:8px;cursor:pointer">
+    <input type="checkbox" id="buggyToggle">
+    <span>Reproduzir bug histórico de 2022: razão MH invertida <code>r = min(L_atual / L_prop, 1)</code></span>
+  </label>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Espectros simulados e perfil ajustado">
+    <div class="row">
+      <h2>Séries espectrais e perfil gaussiano (g = 1, σ = 0,05)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">● D1</span>
+        <span class="gold">● D2</span>
+        <span class="coral">● D3</span>
+      </div>
+    </div>
+    <canvas id="spectrumCanvas" role="img" aria-label="Três séries espectrais com linha de absorção gaussiana em torno de 100 MHz e barras de erro."></canvas>
+    <small id="spectrumCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Distribuição posterior e MCMC">
+    <div class="row">
+      <h2>Posterior em grade vs. histograma MCMC</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Grade atual</span>
+        <span class="gold">▓ MCMC (cadeia 1)</span>
+      </div>
+    </div>
+    <canvas id="posteriorCanvas" role="img" aria-label="Curvas de densidade posterior em grade sobrepostas ao histograma das amostras de Metropolis-Hastings."></canvas>
+    <small id="posteriorCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar 1 → 2 → 3 séries</button>
+  <button type="button" id="series1" class="btn-step">1 série</button>
+  <button type="button" id="series2" class="btn-step">2 séries</button>
+  <button type="button" id="series3" class="btn-step">3 séries</button>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Largura HPD 95% (grade)</span><b id="statHpd" class="mint"></b></div>
+  <div><span>Redução vs. 1 série</span><b id="statShrink" class="gold"></b></div>
+  <div><span>|Mediana MCMC − Grade|</span><b id="statDiff"></b></div>
+  <div><span>ln B (M2.2 móvel vs. M2.1 fixo)</span><b id="statBayes" class="coral"></b></div>
+</div>
+
+<div class="grid" style="margin-top:14px">
+  <section class="panel" aria-label="Tabela de quantis multicadeia">
+    <div class="row">
+      <h2>Grade vs. 3 cadeias MCMC (inícios: 98,5, 100,0, 101,5 MHz)</h2>
+      <small id="rhatSummary" class="mono"></small>
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Estimador</th><th>Mediana</th><th>q2,5%</th><th>q97,5%</th><th>HPD 95%</th><th>Aceit.</th></tr>
+        </thead>
+        <tbody id="quantilesBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Comparação bayesiana de modelos">
+    <h2>Evidência marginal (3 séries completas)</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Modelo</th><th>ln Z</th><th>Prob. posterior</th></tr>
+        </thead>
+        <tbody id="modelsBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<details>
+  <summary>Erros de cálculo em uma implementação de 2022</summary>
+  <ul>
+    <li><strong>Razão MH invertida:</strong> <code>r = min(Lstart/Lprop, 1)</code> repele a cadeia do máximo da posterior (ative o checkbox acima para observar a divergência imediata).</li>
+    <li><strong>Priori ao cubo em M2.1:</strong> o cálculo multiplicou <code>l1*prior * l2*prior * l3*prior</code> em vez de aplicar uma única priori <code>π(ν₀)</code>.</li>
+    <li><strong>Séries trocadas:</strong> <code>M2.2</code> calculou <code>D2*D3*D3</code> e <code>MCMC_alldata</code> repetiu <code>data2</code> no lugar de <code>data3</code>.</li>
+    <li><strong>Precedência em Jeffreys e fronteiras:</strong> <code>1/v*(log(rv))</code> não integra a 1; além disso, <code>g[0]</code> e <code>next</code> fora dos limites violam o balanço detalhado.</li>
+  </ul>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p><strong>Dados exibidos:</strong> três séries sintéticas determinísticas de 101 pontos em [80, 120] MHz (<code>σ = 0,05</code>, <code>g = 1</code>, semente <code>2022</code>). Cada espectro simula uma linha de absorção gaussiana.</p>
+  <p><strong>Hipóteses e limites:</strong> assume ruído gaussiano independente entre canais, largura térmica fixa (<code>g = 1</code>) e contínuo normalizado em 1. A combinação <code>M2.1</code> só é válida se o objeto não se mover entre as observações; quando há deslocamento Doppler (<code>M2.2</code>), agrupar as séries produz um intervalo artificialmente estreito e incompatível com os dados.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d07.js"></script>
+<script>
+(function () {
+  'use strict';
+  const { fmt, showError, sizeCanvas } = window.LabUI;
+  const M = window.D07Model;
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    scenario: 'stationary',
+    priorType: 'uniform',
+    nSeries: 3,
+    stepSd: 0.12,
+    seed: 101,
+    buggyInvertedRatio: false,
+    animTimer: null,
+  };
+
+  function drawSpectrum(canvas, data, activeCount, gridPost) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 54, r: 16, t: 20, b: 44 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    const xMin = 88;
+    const xMax = 112;
+    const yMin = 0.35;
+    const yMax = 1.2;
+    const sx = (v) => pad.l + ((v - xMin) / (xMax - xMin)) * pw;
+    const sy = (y) => pad.t + ((yMax - y) / (yMax - yMin)) * ph;
+
+    // Faixa HPD 95%
+    const [hLo, hHi] = gridPost.hpd95;
+    ctx.fillStyle = 'rgba(128, 226, 211, 0.14)';
+    ctx.fillRect(Math.max(pad.l, sx(hLo)), pad.t, Math.max(2, Math.min(pad.l + pw, sx(hHi)) - Math.max(pad.l, sx(hLo))), ph);
+
+    // Contínuo y = 1
+    ctx.strokeStyle = '#3c546c';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, sy(1)); ctx.lineTo(pad.l + pw, sy(1)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const colors = ['#80e2d3', '#ffd18c', '#ff9e7d'];
+    for (let sIdx = 0; sIdx < activeCount; sIdx++) {
+      const s = data.series[sIdx];
+      ctx.strokeStyle = colors[sIdx];
+      ctx.fillStyle = colors[sIdx];
+      ctx.globalAlpha = 0.72;
+      for (let i = 0; i < s.nu.length; i++) {
+        const f = s.nu[i];
+        if (f < xMin || f > xMax) continue;
+        const x = sx(f);
+        ctx.beginPath();
+        ctx.moveTo(x, sy(s.flux[i] - data.sigma));
+        ctx.lineTo(x, sy(s.flux[i] + data.sigma));
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, sy(s.flux[i]), 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Perfil teórico na moda
+    ctx.strokeStyle = '#f6f4ec';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= 160; i++) {
+      const f = xMin + ((xMax - xMin) * i) / 160;
+      const y = M.lineProfile(f, gridPost.mode, data.g);
+      if (i === 0) ctx.moveTo(sx(f), sy(y)); else ctx.lineTo(sx(f), sy(y));
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#b4c9db';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (let v = 90; v <= 110; v += 5) ctx.fillText(`${v}`, sx(v), pad.t + ph + 18);
+    ctx.fillText('Frequência ν (MHz)', pad.l + pw / 2, h - 8);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    [0.4, 0.6, 0.8, 1.0, 1.2].forEach((yv) => ctx.fillText(fmt(yv, 1), pad.l - 8, sy(yv)));
+
+    $('spectrumCaption').textContent = `Exibindo ${activeCount} série(s) em [88, 112] MHz. Moda: ${fmt(gridPost.mode, 2)} MHz · HPD 95%: [${fmt(hLo, 2)}, ${fmt(hHi, 2)}] MHz.`;
+  }
+
+  function drawPosterior(canvas, gridPosts, chain0) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 54, r: 34, t: 20, b: 44 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    const activePost = gridPosts[state.nSeries - 1];
+    const center = activePost.median;
+    const halfWin = state.buggyInvertedRatio
+      ? 20
+      : Math.max(0.8, Math.min(20, activePost.sd * 7));
+    const xMin = Math.max(80, center - halfWin);
+    const xMax = Math.min(120, center + halfWin);
+
+    // Histograma da cadeia 1
+    const nBins = 36;
+    const bw = (xMax - xMin) / nBins;
+    const counts = new Array(nBins).fill(0);
+    for (const val of chain0.kept) {
+      const idx = Math.floor((val - xMin) / bw);
+      if (idx >= 0 && idx < nBins) counts[idx]++;
+    }
+    const histDensity = counts.map((c) => c / Math.max(1, chain0.kept.length * bw));
+    let yMax = Math.max(...histDensity, 0.05);
+    for (let i = 0; i < activePost.grid.length; i++) {
+      if (activePost.grid[i] >= xMin && activePost.grid[i] <= xMax) {
+        yMax = Math.max(yMax, activePost.density[i]);
+      }
+    }
+    yMax *= 1.15;
+
+    const sx = (v) => pad.l + ((v - xMin) / (xMax - xMin)) * pw;
+    const sy = (d) => pad.t + ((yMax - d) / yMax) * ph;
+
+    // Barras MCMC
+    ctx.fillStyle = state.buggyInvertedRatio ? 'rgba(255, 158, 125, 0.45)' : 'rgba(255, 209, 140, 0.35)';
+    ctx.strokeStyle = state.buggyInvertedRatio ? '#ff9e7d' : 'rgba(255, 209, 140, 0.7)';
+    ctx.lineWidth = 1;
+    for (let b = 0; b < nBins; b++) {
+      if (histDensity[b] <= 0) continue;
+      const x1 = sx(xMin + b * bw);
+      const y1 = sy(histDensity[b]);
+      ctx.fillRect(x1, y1, Math.max(1, sx(xMin + (b + 1) * bw) - x1 - 1), pad.t + ph - y1);
+    }
+
+    // Curvas de grade (1..nSeries) para mostrar estreitamento
+    const curveColors = ['rgba(180,201,219,0.55)', 'rgba(255,209,140,0.75)', '#80e2d3'];
+    for (let k = 0; k < state.nSeries; k++) {
+      const post = gridPosts[k];
+      ctx.strokeStyle = k === state.nSeries - 1 ? '#80e2d3' : curveColors[k];
+      ctx.lineWidth = k === state.nSeries - 1 ? 2.4 : 1.3;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < post.grid.length; i++) {
+        const v = post.grid[i];
+        if (v < xMin || v > xMax) continue;
+        if (!started) { ctx.moveTo(sx(v), sy(post.density[i])); started = true; }
+        else ctx.lineTo(sx(v), sy(post.density[i]));
+      }
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#b4c9db';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (let k = 0; k <= 4; k++) {
+      const v = xMin + ((xMax - xMin) * k) / 4;
+      ctx.fillText(fmt(v, halfWin < 3 ? 2 : 1), sx(v), pad.t + ph + 18);
+    }
+    ctx.fillText('Frequência central ν₀ (MHz)', pad.l + pw / 2, h - 8);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const yv = (yMax * k) / 4;
+      ctx.fillText(fmt(yv, yMax > 2 ? 1 : 2), pad.l - 8, sy(yv));
+    }
+
+    $('posteriorCaption').textContent = state.buggyInvertedRatio
+      ? 'Bug 2022 ativo: razão invertida empurra a cadeia longe do pico verdadeiro!'
+      : `Aceitação da cadeia 1: ${fmt(chain0.acceptanceRate * 100, 1)}% · Mediana MCMC: ${fmt(chain0.median, 3)} MHz.`;
+  }
+
+  function render() {
+    try {
+      showError($('errorBox'), '');
+      const data = M.generateThreeSeries({ scenario: state.scenario, seed: 2022 });
+      const gridOpts = { vMin: data.vMin, vMax: data.vMax, nGrid: 4001, sigma: data.sigma, g: data.g, priorType: state.priorType };
+      const gridPosts = [
+        M.computeGridPosterior(data.series.slice(0, 1), gridOpts),
+        M.computeGridPosterior(data.series.slice(0, 2), gridOpts),
+        M.computeGridPosterior(data.series.slice(0, 3), gridOpts),
+      ];
+      const activeList = data.series.slice(0, state.nSeries);
+      const activePost = gridPosts[state.nSeries - 1];
+
+      const diag = M.runMultiChainDiagnostic(activeList, {
+        nSteps: 5000,
+        burnIn: 800,
+        stepSd: state.stepSd,
+        seeds: [state.seed, state.seed + 101, state.seed + 202],
+        starts: [98.5, 100.0, 101.5],
+        priorType: state.priorType,
+        sigma: data.sigma,
+        g: data.g,
+        buggyInvertedRatio: state.buggyInvertedRatio,
+      });
+
+      const comp = M.compareBayesianModels(data.series, gridOpts);
+      const shrink = gridPosts[0].hpdWidth / Math.max(1e-9, activePost.hpdWidth);
+      const medDiff = Math.abs(diag.chains[0].median - activePost.median);
+
+      $('stepSdOut').textContent = `${fmt(state.stepSd, 2)} MHz`;
+      $('seedOut').textContent = `${state.seed}`;
+      $('statHpd').textContent = `${fmt(activePost.hpdWidth, 3)} MHz`;
+      $('statShrink').textContent = `${fmt(shrink, 2)}× mais estreito`;
+      $('statDiff').textContent = `${fmt(medDiff, 4)} MHz`;
+      $('statBayes').textContent = `${comp.logB_22_vs_21 > 0 ? '+' : ''}${fmt(comp.logB_22_vs_21, 2)}`;
+
+      document.querySelectorAll('.btn-step').forEach((b, i) => {
+        b.classList.toggle('btn-primary', i + 1 === state.nSeries);
+      });
+
+      drawSpectrum($('spectrumCanvas'), data, state.nSeries, activePost);
+      drawPosterior($('posteriorCanvas'), gridPosts, diag.chains[0]);
+
+      $('rhatSummary').textContent = `R̂ = ${fmt(diag.rHat, 4)} ${diag.rHat < 1.05 ? 'abaixo de 1,05' : '⚠ verifique as cadeias'}`;
+      $('quantilesBody').innerHTML = [
+        `<tr><td>Grade numérica</td><td class="mono">${fmt(activePost.median, 3)}</td><td class="mono">${fmt(activePost.q025, 3)}</td><td class="mono">${fmt(activePost.q975, 3)}</td><td class="mono">${fmt(activePost.hpdWidth, 3)}</td><td>—</td></tr>`,
+        ...diag.chains.map((c, idx) =>
+          `<tr><td>Cadeia ${idx + 1} (ini=${c.startV0})</td><td class="mono">${fmt(c.median, 3)}</td><td class="mono">${fmt(c.q025, 3)}</td><td class="mono">${fmt(c.q975, 3)}</td><td class="mono">${fmt(c.hpdWidth, 3)}</td><td class="mono">${fmt(c.acceptanceRate * 100, 1)}%</td></tr>`
+        ),
+      ].join('');
+
+      $('modelsBody').innerHTML = `
+        <tr><td>M1 · Sem linha (G ≡ 1)</td><td class="mono">${fmt(comp.logZ_M1, 2)}</td><td class="mono">${fmt(comp.pM1 * 100, 2)}%</td></tr>
+        <tr><td>M2.1 · Estacionário (ν₀ comum)</td><td class="mono">${fmt(comp.logZ_M21, 2)}</td><td class="mono">${fmt(comp.pM21 * 100, 2)}%</td></tr>
+        <tr><td>M2.2 · Movimento (ν₀ distintos)</td><td class="mono">${fmt(comp.logZ_M22, 2)}</td><td class="mono">${fmt(comp.pM22 * 100, 2)}%</td></tr>
+      `;
+    } catch (err) {
+      showError($('errorBox'), err.message);
+    }
+  }
+
+  function stopAnim() {
+    if (state.animTimer) { clearInterval(state.animTimer); state.animTimer = null; }
+    $('play').textContent = 'Animar 1 → 2 → 3 séries';
+  }
+
+  $('play').onclick = () => {
+    if (state.animTimer) { stopAnim(); return; }
+    $('play').textContent = 'Pausar';
+    state.nSeries = 0;
+    const tick = () => {
+      state.nSeries = (state.nSeries % 3) + 1;
+      render();
+    };
+    tick();
+    state.animTimer = setInterval(tick, 1400);
+  };
+
+  $('series1').onclick = () => { stopAnim(); state.nSeries = 1; render(); };
+  $('series2').onclick = () => { stopAnim(); state.nSeries = 2; render(); };
+  $('series3').onclick = () => { stopAnim(); state.nSeries = 3; render(); };
+  $('scenarioSelect').onchange = () => { state.scenario = $('scenarioSelect').value; render(); };
+  $('priorSelect').onchange = () => { state.priorType = $('priorSelect').value; render(); };
+  $('stepSdInput').oninput = () => { state.stepSd = Number($('stepSdInput').value); render(); };
+  $('seedInput').oninput = () => { const v = Math.floor(Number($('seedInput').value)); if (v > 0) { state.seed = v; render(); } };
+  $('buggyToggle').onchange = () => { state.buggyInvertedRatio = $('buggyToggle').checked; render(); };
+  $('resetBtn').onclick = () => {
+    stopAnim();
+    Object.assign(state, { scenario: 'stationary', priorType: 'uniform', nSeries: 3, stepSd: 0.12, seed: 101, buggyInvertedRatio: false });
+    $('scenarioSelect').value = state.scenario;
+    $('priorSelect').value = state.priorType;
+    $('stepSdInput').value = state.stepSd;
+    $('seedInput').value = state.seed;
+    $('buggyToggle').checked = false;
+    render();
+  };
+
+  window.addEventListener('resize', render);
+  render();
+})();
+</script>
+</html>
