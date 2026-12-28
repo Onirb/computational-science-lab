@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D04 · Convolução 3×3 e mapas de características · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<style>
+.kgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.kgrid input { width: 100%; min-width: 0; text-align: center; padding: 6px 4px; font: 13px ui-monospace, Consolas, monospace; }
+.mcell { background: #0b1623; border: 1px solid #26394d; border-radius: 6px; padding: 6px 4px; text-align: center; font: 12px ui-monospace, Consolas, monospace; color: #e9f1f6; }
+.mcell.pos { border-color: #2f6c66; color: #80e2d3; }
+.mcell.neg { border-color: #7c4a3c; color: #ff9e7d; }
+.controls-card { width: 100%; max-width: 100%; overflow: hidden; }
+.controls-card select { width: 100%; max-width: 100%; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.inspector-grid { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; }
+@media (max-width: 780px) { .inspector-grid { grid-template-columns: 1fr; } .inspector-op { text-align: center; } }
+</style>
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D04">Catálogo</a>
+    <a href="d01.html">D01</a>
+    <a href="d02.html">D02</a>
+    <a href="d03.html">D03</a>
+    <a href="d04.html" class="active">D04 · Filtro 3×3</a>
+  </nav>
+</header>
+
+<h1>O que muda quando um filtro passa por uma galáxia?</h1>
+<p>Deslize uma janela 3×3 sobre uma espiral artificial ou uma grade 5×5 de inteiros. Inspecione as nove multiplicações que produzem cada pixel do mapa de características e compare a <strong>correlação cruzada</strong> (usada em camadas <code>Conv2D</code>) com a <strong>convolução matemática</strong> (núcleo rotacionado em 180°).</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Não fica óbvio como uma pequena matriz 3×3 transforma uma imagem em mapa de bordas, nem qual é a diferença entre correlação cruzada e convolução real.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Espiral sintética 25×25 inspirada no curso Stanford CS231n para inspecionar as 9 multiplicações por janela antes de interpretar filtros de CNNs.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Use um kernel assimétrico, alterne correlação vs. convolução 180° e ative ReLU para acompanhar a janela percorrendo a galáxia.</p></div>
+</section>
+
+<section class="panel controls-panel controls-card" aria-label="Controles do filtro e da cena">
+  <h2>Filtro 3×3, modo matemático e cena de entrada</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Cena de entrada</span>
+      <select id="sceneSelect">
+        <option value="spiral">Espiral sintética (25×25)</option>
+        <option value="barred">Espiral barrada (25×25)</option>
+        <option value="handcheck">Grade 5×5 (conferência manual)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Filtro predefinido</span>
+      <select id="kernelSelect"></select>
+    </label>
+    <label class="field">
+      <span>Definição matemática</span>
+      <select id="modeSelect">
+        <option value="crosscorr">Correlação cruzada (CNN)</option>
+        <option value="convolution">Convolução (inverte 180°)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Borda (padding)</span>
+      <select id="paddingSelect">
+        <option value="zero">Zero padding</option>
+        <option value="valid">Valid (−2 px por eixo)</option>
+      </select>
+    </label>
+  </div>
+  <div class="grid" style="margin-top:12px;align-items:start">
+    <div style="min-width:0">
+      <small>Editar manualmente os 9 pesos do núcleo 3×3:</small>
+      <div id="editKernelGrid" class="kgrid" style="max-width:260px"></div>
+    </div>
+    <div style="min-width:0">
+      <p id="kernelDesc" style="margin-top:6px"></p>
+      <label class="check" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input type="checkbox" id="reluToggle">
+        <span>Aplicar ativação <code>ReLU(x) = max(0, x)</code> ao mapa de saída</span>
+      </label>
+    </div>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Imagem de entrada com janela 3x3">
+    <div class="row">
+      <h2>Entrada (clique para mover a janela 3×3)</h2>
+      <small id="inputDims" class="mono"></small>
+    </div>
+    <canvas id="inputCanvas" style="cursor:crosshair" role="img" aria-label="Imagem de entrada da galáxia espiral sintética com janela 3 por 3 destacada."></canvas>
+    <small id="inputCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Mapa de características gerado">
+    <div class="row">
+      <h2>Mapa de características de saída</h2>
+      <small id="outputDims" class="mono"></small>
+    </div>
+    <canvas id="outputCanvas" role="img" aria-label="Mapa de características resultante da aplicação do filtro 3 por 3 sobre a imagem de entrada."></canvas>
+    <small id="outputCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar varredura</button>
+  <button type="button" id="stepBtn">Avançar 1 pixel</button>
+  <button type="button" id="resetBtn">Restaurar</button>
+  <span id="posOut" class="mono gold"></span>
+</div>
+
+<div class="stats">
+  <div><span>Operação ativa</span><b id="statMode" class="mint"></b></div>
+  <div><span>Saída na janela (r, c)</span><b id="statOut" class="gold"></b></div>
+  <div><span>Simetria do núcleo (180°)</span><b id="statSym"></b></div>
+  <div><span>Máx. |corr − conv|</span><b id="statDiff" class="coral"></b></div>
+</div>
+
+<section class="panel" aria-label="Inspetor das nove multiplicações">
+  <div class="row">
+    <h2>As 9 multiplicações na posição atual</h2>
+    <small id="eqSummary" class="mono"></small>
+  </div>
+  <div class="inspector-grid" style="margin-top:8px">
+    <div>
+      <small>Recorte 3×3 da imagem</small>
+      <div id="patchGrid" class="kgrid"></div>
+    </div>
+    <div class="inspector-op gold" style="font-size:20px;font-weight:700">×</div>
+    <div>
+      <small id="effKernelLabel">Núcleo efetivo</small>
+      <div id="effKernelGrid" class="kgrid"></div>
+    </div>
+    <div class="inspector-op gold" style="font-size:20px;font-weight:700">=</div>
+    <div>
+      <small>Produtos elemento a elemento</small>
+      <div id="prodGrid" class="kgrid"></div>
+    </div>
+  </div>
+</section>
+
+<details>
+  <summary>Por que redes convolucionais usam correlação cruzada (Stanford CS231n)?</summary>
+  <p>Na convolução matemática 2D, o núcleo é rotacionado em 180° (invertido horizontal e verticalmente) antes do produto escalar com a imagem. Em <strong>núcleos simétricos</strong> (Gaussiano, Laplaciano, Identidade, Realce), o giro não altera nenhum peso — logo <code>máx. |corr − conv| = 0</code>.</p>
+  <p>Em <strong>núcleos assimétricos</strong> (Sobel X, Sobel Y, Relevo/Emboss), a rotação inverte o sinal ou desloca a resposta direcional. Como redes neurais aprendem os pesos por gradiente descendente, bibliotecas como PyTorch e TensorFlow implementam <em>correlação cruzada</em> sob o nome <code>Conv2D</code>, evitando o custo de inverter o núcleo.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p><strong>Dados exibidos:</strong> espiral logarítmica sintética de 25×25 pixels (ou grade 5×5 de inteiros exatos para conferência manual), gerada deterministicamente sem depender de treino de rede neural nem redistribuir imagens do Galaxy Zoo (ver piloto <a href="../../galaxy.html">Galaxy Zoo</a>).</p>
+  <p><strong>Limites:</strong> demonstra um único canal de luminância com passo (<em>stride</em>) igual a 1 e núcleo fixo 3×3. Filtros reais aprendidos em CNNs operam simultaneamente sobre múltiplos canais RGB e camadas empilhadas; este experimento ilustra apenas a álgebra local de uma janela.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d04.js"></script>
+<script>
+(function () {
+  'use strict';
+  const { fmt, showError, sizeCanvas } = window.LabUI;
+  const M = window.D04Model;
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    scene: 'spiral',
+    kernelId: 'sobel_x',
+    kernel: M.KERNELS.sobel_x.matrix.map((r) => r.slice()),
+    mode: 'crosscorr',
+    padding: 'zero',
+    relu: false,
+    row: 12,
+    col: 12,
+    animTimer: null,
+  };
+
+  Object.values(M.KERNELS).forEach((k) => {
+    const opt = document.createElement('option');
+    opt.value = k.id;
+    opt.textContent = k.name;
+    $('kernelSelect').appendChild(opt);
+  });
+  $('kernelSelect').value = state.kernelId;
+
+  function buildKernelEditor() {
+    const wrap = $('editKernelGrid');
+    wrap.innerHTML = '';
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.id = `kern_${r}_${c}`;
+        inp.name = `kern_${r}_${c}`;
+        inp.step = '0.1';
+        inp.value = Number(state.kernel[r][c].toFixed(4));
+        inp.setAttribute('aria-label', `Peso do núcleo (${r + 1}, ${c + 1})`);
+        inp.oninput = () => {
+          state.kernel[r][c] = Number(inp.value);
+          render();
+        };
+        wrap.appendChild(inp);
+      }
+    }
+  }
+
+  function getImage() {
+    if (state.scene === 'handcheck') return M.generateHandCheckGrid();
+    if (state.scene === 'barred') return M.generateSyntheticSpiral({ size: 25, arms: 2, pitch: 0.42, barStrength: 0.9, noise: 0.025, seed: 77 });
+    return M.generateSyntheticSpiral({ size: 25, arms: 2, pitch: 0.36, barStrength: 0, noise: 0.03, seed: 42 });
+  }
+
+  function drawGrid(canvas, mat, opts) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const rows = mat.length;
+    const cols = mat[0].length;
+    const size = Math.min(w - 24, h - 24);
+    const cell = size / Math.max(rows, cols);
+    const ox = (w - cell * cols) / 2;
+    const oy = (h - cell * rows) / 2;
+
+    const minV = opts.minV;
+    const maxV = opts.maxV;
+    const diverging = opts.diverging;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const v = mat[r][c];
+        let fill;
+        if (diverging) {
+          const lim = Math.max(1e-6, Math.abs(minV), Math.abs(maxV));
+          const t = Math.max(-1, Math.min(1, v / lim));
+          if (t >= 0) {
+            fill = `rgb(${Math.round(14 + 114 * t)}, ${Math.round(28 + 198 * t)}, ${Math.round(44 + 167 * t)})`;
+          } else {
+            const a = -t;
+            fill = `rgb(${Math.round(14 + 241 * a)}, ${Math.round(28 + 130 * a)}, ${Math.round(44 + 81 * a)})`;
+          }
+        } else {
+          const span = Math.max(1e-6, maxV - minV);
+          const t = Math.max(0, Math.min(1, (v - minV) / span));
+          fill = `rgb(${Math.round(10 + 235 * t)}, ${Math.round(20 + 225 * t)}, ${Math.round(35 + 195 * t)})`;
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+        if (rows <= 7) {
+          ctx.strokeStyle = 'rgba(9,18,30,0.45)';
+          ctx.strokeRect(ox + c * cell, oy + r * cell, cell, cell);
+          ctx.fillStyle = Math.abs(v) > (diverging ? Math.max(Math.abs(minV), Math.abs(maxV)) * 0.55 : (minV + maxV) * 0.55) ? '#09121e' : '#e9f1f6';
+          ctx.font = `${Math.max(10, Math.floor(cell * 0.28))}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(fmt(v, Number.isInteger(v) ? 0 : 2), ox + (c + 0.5) * cell, oy + (r + 0.5) * cell);
+        }
+      }
+    }
+
+    if (opts.highlightBox) {
+      const [br, bc, bh, bw] = opts.highlightBox;
+      ctx.strokeStyle = '#ffd18c';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(ox + bc * cell, oy + br * cell, bw * cell, bh * cell);
+    }
+    if (opts.highlightCell) {
+      const [hr, hc] = opts.highlightCell;
+      ctx.strokeStyle = '#ffd18c';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(ox + hc * cell, oy + hr * cell, cell, cell);
+    }
+
+    return { ox, oy, cell, rows, cols };
+  }
+
+  let lastInputLayout = null;
+
+  function render() {
+    try {
+      M.validateKernel(state.kernel);
+      showError($('errorBox'), '');
+
+      const image = getImage();
+      const filtered = M.applyFilter2D(image, state.kernel, {
+        mode: state.mode,
+        padding: state.padding,
+        relu: state.relu,
+      });
+
+      state.row = Math.max(0, Math.min(filtered.rows - 1, state.row));
+      state.col = Math.max(0, Math.min(filtered.cols - 1, state.col));
+
+      const win = M.computeWindowAt(image, state.kernel, state.row, state.col, {
+        mode: state.mode,
+        padding: state.padding,
+      });
+      const shownOut = state.relu ? win.reluSum : win.sum;
+
+      $('statMode').textContent = state.mode === 'crosscorr' ? 'Correlação' : 'Convolução';
+      $('statOut').textContent = fmt(shownOut, 3);
+      $('statSym').textContent = filtered.isSymmetric ? 'Simétrico' : 'Assimétrico';
+      $('statDiff').textContent = fmt(filtered.maxAbsDiffOtherMode, filtered.maxAbsDiffOtherMode < 1e-6 ? 6 : 3);
+
+      $('inputDims').textContent = `${image.length}×${image[0].length}`;
+      $('outputDims').textContent = `${filtered.rows}×${filtered.cols}`;
+      $('posOut').textContent = `Janela em (r=${state.row}, c=${state.col})`;
+      $('effKernelLabel').textContent = state.mode === 'convolution' ? 'Núcleo rotacionado 180°' : 'Núcleo direto (CNN)';
+      $('kernelDesc').textContent = M.KERNELS[state.kernelId] ? M.KERNELS[state.kernelId].description : 'Núcleo personalizado.';
+
+      lastInputLayout = drawGrid($('inputCanvas'), image, {
+        minV: 0,
+        maxV: state.scene === 'handcheck' ? 5 : 1,
+        diverging: false,
+        highlightBox: [win.centerR - 1, win.centerC - 1, 3, 3],
+      });
+
+      const isDiv = filtered.min < -1e-6 && !state.relu;
+      drawGrid($('outputCanvas'), filtered.map, {
+        minV: isDiv ? filtered.min : filtered.min,
+        maxV: isDiv ? filtered.max : Math.max(filtered.min + 1e-6, filtered.max),
+        diverging: isDiv,
+        highlightCell: [state.row, state.col],
+      });
+
+      $('inputCaption').textContent = `Centro no pixel (${win.centerR}, ${win.centerC}) · ${state.padding === 'zero' ? 'borda preenchida com zeros' : 'sem borda (valid)'}.`;
+      $('outputCaption').textContent = `Faixa do mapa: [${fmt(filtered.min, 2)}, ${fmt(filtered.max, 2)}] · média |saída|: ${fmt(filtered.meanAbs, 3)}.`;
+
+      const fillCells = (id, mat, colorBySign) => {
+        const el = $(id);
+        el.innerHTML = '';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const d = document.createElement('div');
+            const v = mat[r][c];
+            d.className = 'mcell' + (colorBySign ? (v > 1e-9 ? ' pos' : v < -1e-9 ? ' neg' : '') : '');
+            d.textContent = fmt(v, 2);
+            el.appendChild(d);
+          }
+        }
+      };
+      fillCells('patchGrid', win.patch, false);
+      fillCells('effKernelGrid', win.effectiveKernel, true);
+      fillCells('prodGrid', win.products, true);
+
+      $('eqSummary').textContent = state.relu
+        ? `Soma = ${fmt(win.sum, 3)} → ReLU = ${fmt(win.reluSum, 3)}`
+        : `Soma das 9 multiplicações = ${fmt(win.sum, 3)}`;
+    } catch (err) {
+      showError($('errorBox'), err.message);
+    }
+  }
+
+  function stopAnim() {
+    if (state.animTimer) { clearInterval(state.animTimer); state.animTimer = null; }
+    $('play').textContent = 'Animar varredura';
+  }
+
+  function stepOnce() {
+    const img = getImage();
+    const rows = state.padding === 'valid' ? img.length - 2 : img.length;
+    const cols = state.padding === 'valid' ? img[0].length - 2 : img[0].length;
+    state.col++;
+    if (state.col >= cols) {
+      state.col = 0;
+      state.row = (state.row + 1) % rows;
+    }
+    render();
+  }
+
+  $('inputCanvas').addEventListener('click', (ev) => {
+    if (!lastInputLayout) return;
+    const rect = $('inputCanvas').getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const y = ev.clientY - rect.top;
+    const c = Math.floor((x - lastInputLayout.ox) / lastInputLayout.cell);
+    const r = Math.floor((y - lastInputLayout.oy) / lastInputLayout.cell);
+    if (r >= 0 && r < lastInputLayout.rows && c >= 0 && c < lastInputLayout.cols) {
+      stopAnim();
+      state.row = state.padding === 'valid' ? Math.max(0, Math.min(lastInputLayout.rows - 3, r - 1)) : r;
+      state.col = state.padding === 'valid' ? Math.max(0, Math.min(lastInputLayout.cols - 3, c - 1)) : c;
+      render();
+    }
+  });
+
+  $('play').onclick = () => {
+    if (state.animTimer) { stopAnim(); return; }
+    $('play').textContent = 'Pausar';
+    state.animTimer = setInterval(stepOnce, 180);
+  };
+  $('stepBtn').onclick = () => { stopAnim(); stepOnce(); };
+  $('resetBtn').onclick = () => {
+    stopAnim();
+    state.scene = 'spiral';
+    state.kernelId = 'sobel_x';
+    state.kernel = M.KERNELS.sobel_x.matrix.map((r) => r.slice());
+    state.mode = 'crosscorr';
+    state.padding = 'zero';
+    state.relu = false;
+    state.row = 12;
+    state.col = 12;
+    $('sceneSelect').value = state.scene;
+    $('kernelSelect').value = state.kernelId;
+    $('modeSelect').value = state.mode;
+    $('paddingSelect').value = state.padding;
+    $('reluToggle').checked = false;
+    buildKernelEditor();
+    render();
+  };
+
+  $('sceneSelect').onchange = () => {
+    stopAnim();
+    state.scene = $('sceneSelect').value;
+    state.row = state.scene === 'handcheck' ? (state.padding === 'valid' ? 1 : 2) : 12;
+    state.col = state.row;
+    render();
+  };
+  $('kernelSelect').onchange = () => {
+    state.kernelId = $('kernelSelect').value;
+    state.kernel = M.KERNELS[state.kernelId].matrix.map((r) => r.slice());
+    buildKernelEditor();
+    render();
+  };
+  $('modeSelect').onchange = () => { state.mode = $('modeSelect').value; render(); };
+  $('paddingSelect').onchange = () => { state.padding = $('paddingSelect').value; render(); };
+  $('reluToggle').onchange = () => { state.relu = $('reluToggle').checked; render(); };
+
+  window.addEventListener('resize', render);
+  buildKernelEditor();
+  render();
+})();
+</script>
+</html>
