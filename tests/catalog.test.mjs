@@ -29,7 +29,7 @@ test('Catálogo · apenas demonstrações disponíveis ganham atalhos locais', (
 });
 
 test('Navegação · dependências locais existem com a grafia exata', () => {
-  const pages = ['index.html', 'a03.html', 'catalogo.html', 'galaxy.html', 'experiments/d/d01.html', 'experiments/d/d02.html', 'experiments/d/d03.html', 'experiments/d/d04.html', 'experiments/d/d07.html', 'experiments/d/d08.html',
+  const pages = ['index.html', 'a03.html', 'catalogo.html', 'galaxy.html', 'experiments/d/d01.html', 'experiments/d/d02.html', 'experiments/d/d03.html', 'experiments/d/d04.html', 'experiments/d/d07.html', 'experiments/d/d08.html', 'experiments/d/d10.html',
     ...Array.from({length: 8}, (_, i) => 'experiments/c/c0' + (i+1) + '.html')];
   for (const page of pages) {
     for (const [, ref] of read(page).matchAll(/(?:href|src)="([^"]+)"/g)) {

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D10 · Redshift fotométrico e covariate shift · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D10">Catálogo</a>
+    <a href="d01.html">D01</a>
+    <a href="d04.html">D04</a>
+    <a href="d07.html">D07</a>
+    <a href="d08.html">D08</a>
+    <a href="d10.html" class="active">D10 · Photo-z</a>
+  </nav>
+</header>
+
+<h1>O modelo de redshift funciona para objetos mais fracos?</h1>
+<p>Compare a avaliação de uma regressão de <em>redshift</em> fotométrico em uma divisão <strong>aleatória</strong> contra um teste <strong>reservado para objetos mais fracos</strong> (<code>r &gt; r_cut</code>). Teste também o impacto de deixar sentinelas <code>−9999,0</code>, IDs duplicados, contaminação por quasares (QSO) ou vazamento da coluna-alvo.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Modelos de redshift fotométrico costumam parecer ótimos em divisão aleatória, mas degradam fortemente em objetos fracos e sofrem com sentinelas (−9999) e vazamento de alvo.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Simulação estruturada no esquema SDSS DR15 separando avaliação aleatória de corte por magnitude r > r_cut.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Troque para o split de objetos fracos, desmarque saneamento de sentinelas ou ative vazamento de alvo para acompanhar o impacto no erro por faixa.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Controles de partição e saneamento">
+  <h2>Partição, modelo e higiene do catálogo</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Estratégia de validação</span>
+      <select id="splitSelect">
+        <option value="faint_holdout">Reservado para fracos (r &gt; r_cut)</option>
+        <option value="random">Divisão aleatória (75/25)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Corte de magnitude r_cut: <output id="rcutOut"></output></span>
+      <input type="range" id="rcutInput" min="18.0" max="20.5" step="0.1" value="19.5">
+    </label>
+    <label class="field">
+      <span>Modelo no gráfico de dispersão</span>
+      <select id="modelSelect">
+        <option value="knn">k-NN (k = 9, cores + r)</option>
+        <option value="ridge">Ridge (cores + r)</option>
+        <option value="constant">Baseline constante (mediana)</option>
+      </select>
+    </label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:12px">
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" id="chkSentinels" checked>
+      <span>Remover sentinelas <code>−9999,0</code></span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" id="chkDedup" checked>
+      <span>Remover <code>objid</code> duplicados</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" id="chkQso">
+      <span>Incluir contaminação QSO (12%)</span>
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" id="chkLeak">
+      <span class="coral">Simular vazamento de coluna-alvo (<code>z</code>)</span>
+    </label>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Varredura fotométrica de brilho e vazamento de alvo</h2>
+    <small id="simStatus" class="mono mint">Galáxias cruzam o corte r_cut separando regime brilhante de objetos fracos</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Varredura fotométrica de brilho e vazamento de alvo. Galáxias cruzam o corte r_cut separando regime brilhante de objetos fracos."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">Ative o vazamento de alvo ou os outliers QSO para assistir ao erro aparente encolher ou explodir nas faixas fracas.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Erro absoluto mediano (teste)</span><b id="statMae" class="mint"></b></div>
+  <div><span>σ_NMAD</span><b id="statNmad" class="gold"></b></div>
+  <div><span>Outliers (|Δz|/(1+z) &gt; 0,15)</span><b id="statOutliers" class="coral"></b></div>
+  <div><span>Razão MedAE fraco / brilhante</span><b id="statRatio"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Dispersão z previsto vs z real">
+    <div class="row">
+      <h2 id="scatterTitle">z previsto vs. z real</h2>
+      <div class="legend" style="font-size:12px">
+        <span class="mint">● r &lt; 19</span>
+        <span class="gold">● 19–20,5</span>
+        <span class="coral">● r ≥ 20,5</span>
+      </div>
+    </div>
+    <canvas id="scatterCanvas" role="img" aria-label="Gráfico de dispersão comparando redshift previsto e real colorido por faixa de brilho r."></canvas>
+    <small id="scatterCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Erro por faixa de brilho">
+    <div class="row">
+      <h2>Erro absoluto mediano por faixa de brilho (r)</h2>
+      <div class="legend" style="font-size:12px">
+        <span style="color:#b4c9db">■ Constante</span>
+        <span class="gold">■ Ridge</span>
+        <span class="mint">■ k-NN (k=9)</span>
+      </div>
+    </div>
+    <canvas id="binsCanvas" role="img" aria-label="Barras agrupadas comparando erro absoluto mediano dos modelos constante, Ridge e k-NN em cada faixa de magnitude r."></canvas>
+    <small id="binsCaption"></small>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Tabela de erros por faixa de brilho">
+  <div class="row">
+    <h2>Métricas detalhadas no conjunto de teste</h2>
+    <small id="hygieneSummary" class="mono"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Faixa de brilho</th>
+          <th>N</th>
+          <th>MedAE Constante</th>
+          <th>MedAE Ridge</th>
+          <th>MedAE k-NN</th>
+          <th>σ_NMAD (modelo)</th>
+          <th>Viés (modelo)</th>
+          <th>Outliers (&gt;15%)</th>
+        </tr>
+      </thead>
+      <tbody id="binsBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Preparação do catálogo sintético</summary>
+  <ul>
+    <li><strong>Sentinela <code>−9999,0</code>:</strong> desmarque a opção de remoção acima para ver como valores ausentes numéricos colapsam o escalonamento e a regressão Ridge.</li>
+    <li><strong>Prevenção de vazamento:</strong> o normalizador z-score é ajustado apenas no treino; IDs repetidos são deduplicados e a coluna <code>z</code> é excluída dos atributos (salvo quando o toggle de vazamento é ativado didaticamente).</li>
+  </ul>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p><strong>Dados exibidos:</strong> catálogo fotométrico sintético determinístico (800 fontes + duplicatas + sentinelas, semente <code>2026</code>) emulando as cores SDSS (<code>u−g, g−r, r−i, i−z</code>) e o crescimento do ruído no regime fraco.</p>
+  <p><strong>Literatura e limites:</strong> baseado nas discussões de <em>covariate shift</em> e completude espectroscópica em Salvato, Ilbert &amp; Hoyle (2019, <em>Nature Astronomy</em>) e Newman &amp; Gruen (2022, <em>ARA&amp;A</em>). Não substitui calibradores probabilísticos (ex.: SOM ou fluxos normalizadores) nem estima a distribuição completa <code>dN/dz</code> exigida em cosmologia de lentes fracas.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d10.js"></script>
+<script src="data-sim.js"></script>
+<script>
+(function () {
+  'use strict';
+  const { fmt, showError, sizeCanvas } = window.LabUI;
+  const M = window.D10Model;
+  const $ = (id) => document.getElementById(id);
+
+  function drawScatter(canvas, testRows, preds, modelName) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 54, r: 16, t: 20, b: 44 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    const zMax = Math.max(1.2, ...testRows.map((r) => r.z), ...preds.filter((v) => Number.isFinite(v) && Math.abs(v) < 4));
+    const sx = (z) => pad.l + (Math.max(-0.1, Math.min(zMax, z)) / zMax) * pw;
+    const sy = (z) => pad.t + ((zMax - Math.max(-0.1, Math.min(zMax, z))) / zMax) * ph;
+
+    // Corredor ±0.15(1+z)
+    ctx.fillStyle = 'rgba(128, 226, 211, 0.10)';
+    ctx.beginPath();
+    ctx.moveTo(sx(0), sy(0.15));
+    ctx.lineTo(sx(zMax), sy(zMax + 0.15 * (1 + zMax)));
+    ctx.lineTo(sx(zMax), sy(Math.max(0, zMax - 0.15 * (1 + zMax))));
+    ctx.lineTo(sx(0), sy(0));
+    ctx.closePath();
+    ctx.fill();
+
+    // Diagonal ideal
+    ctx.strokeStyle = '#80e2d3';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(sx(0), sy(0)); ctx.lineTo(sx(zMax), sy(zMax)); ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let i = 0; i < testRows.length; i++) {
+      const r = testRows[i];
+      const zp = preds[i];
+      if (!Number.isFinite(zp)) continue;
+      ctx.fillStyle = r.r < 19.0 ? '#80e2d3' : r.r < 20.5 ? '#ffd18c' : '#ff9e7d';
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.arc(sx(r.z), sy(zp), 3.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = '#b4c9db';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (let k = 0; k <= 4; k++) {
+      const zv = (zMax * k) / 4;
+      ctx.fillText(fmt(zv, 2), sx(zv), pad.t + ph + 18);
+    }
+    ctx.fillText('Redshift real (z)', pad.l + pw / 2, h - 8);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const zv = (zMax * k) / 4;
+      ctx.fillText(fmt(zv, 2), pad.l - 8, sy(zv));
+    }
+
+    $('scatterTitle').textContent = `z previsto vs. z real (${modelName})`;
+  }
+
+  function drawBins(canvas, evals) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 56, r: 16, t: 20, b: 48 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    const bins = M.BRIGHTNESS_BINS;
+    const vals = [];
+    for (const m of ['constant', 'ridge', 'knn']) {
+      for (const b of evals[m].bins) {
+        if (b.count > 0 && Number.isFinite(b.maeMedian)) vals.push(b.maeMedian);
+      }
+    }
+    const yMax = Math.max(0.2, Math.min(1.5, Math.max(...vals, 0.2) * 1.2));
+    const sy = (v) => pad.t + ((yMax - Math.min(yMax, v)) / yMax) * ph;
+
+    const groupW = pw / bins.length;
+    const barW = Math.max(6, (groupW - 18) / 3);
+    const colors = { constant: '#b4c9db', ridge: '#ffd18c', knn: '#80e2d3' };
+
+    for (let i = 0; i < bins.length; i++) {
+      const gx = pad.l + i * groupW + 9;
+      ['constant', 'ridge', 'knn'].forEach((m, j) => {
+        const b = evals[m].bins[i];
+        if (b.count === 0 || !Number.isFinite(b.maeMedian)) return;
+        const y = sy(b.maeMedian);
+        ctx.fillStyle = colors[m];
+        ctx.fillRect(gx + j * barW, y, barW - 2, pad.t + ph - y);
+      });
+      ctx.fillStyle = '#b4c9db';
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(bins[i].label, pad.l + (i + 0.5) * groupW, pad.t + ph + 16);
+      ctx.fillText(`N=${evals.knn.bins[i].count}`, pad.l + (i + 0.5) * groupW, pad.t + ph + 30);
+    }
+
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k <= 4; k++) {
+      const yv = (yMax * k) / 4;
+      ctx.fillText(fmt(yv, 2), pad.l - 8, sy(yv));
+    }
+  }
+
+  function render() {
+    try {
+      showError($('errorBox'), '');
+      const splitMode = $('splitSelect').value;
+      const rCut = Number($('rcutInput').value);
+      const modelKey = $('modelSelect').value;
+      const rmSent = $('chkSentinels').checked;
+      const rmDup = $('chkDedup').checked;
+      const withQso = $('chkQso').checked;
+      const leak = $('chkLeak').checked;
+
+      $('rcutOut').textContent = fmt(rCut, 1);
+      $('rcutInput').disabled = splitMode === 'random';
+
+      const raw = M.generatePhotometricCatalog({
+        n: 800,
+        seed: 2026,
+        sentinelFrac: 0.03,
+        duplicateCount: 12,
+        qsoContamFrac: withQso ? 0.12 : 0,
+      });
+
+      const san = M.sanitizeCatalog(raw, {
+        removeSentinels: rmSent,
+        deduplicate: rmDup,
+        galaxiesOnly: !withQso,
+      });
+
+      const split = M.splitCatalog(san.clean, { mode: splitMode, rCut, trainFrac: 0.75, seed: 42 });
+      const res = M.fitAndPredictAll(split.train, split.test, { k: 9, ridgeLambda: 0.05, leakTargetColumn: leak });
+
+      const evals = {
+        constant: M.evaluateByBins(split.test, res.preds.constant),
+        ridge: M.evaluateByBins(split.test, res.preds.ridge),
+        knn: M.evaluateByBins(split.test, res.preds.knn),
+      };
+
+      const active = evals[modelKey];
+      const brightBin = active.bins.find((b) => b.count > 0);
+      const faintBin = active.bins[active.bins.length - 1];
+      const ratio = brightBin && faintBin.count > 0 && brightBin.maeMedian > 1e-6
+        ? faintBin.maeMedian / brightBin.maeMedian
+        : NaN;
+
+      $('statMae').textContent = fmt(active.overall.maeMedian, 3);
+      $('statNmad').textContent = fmt(active.overall.nmad, 3);
+      $('statOutliers').textContent = `${fmt(active.overall.outlierFrac * 100, 1)}%`;
+      $('statRatio').textContent = Number.isFinite(ratio) ? `${fmt(ratio, 2)}×` : '—';
+
+      $('hygieneSummary').textContent = `Treino=${split.train.length} · Teste=${split.test.length} · Removidos: sent=${san.removedSentinels}, dup=${san.removedDuplicates}, QSO=${san.removedNonGalaxy}`;
+
+      const modelNames = { knn: 'k-NN', ridge: 'Ridge', constant: 'Constante' };
+      drawScatter($('scatterCanvas'), split.test, res.preds[modelKey], modelNames[modelKey]);
+      drawBins($('binsCanvas'), evals);
+
+      $('scatterCaption').textContent = leak
+        ? 'Vazamento ativo: a coluna-alvo z foi incluída nos atributos, mascarando o erro real!'
+        : splitMode === 'faint_holdout'
+          ? `Treino contém apenas r ≤ ${fmt(rCut, 1)}; teste avalia extrapolação para objetos mais fracos.`
+          : 'Divisão aleatória mistura galáxias brilhantes e fracas em ambos os conjuntos.';
+      $('binsCaption').textContent = `Atributos usados: ${res.featureNames.join(', ')}.`;
+
+      $('binsBody').innerHTML = M.BRIGHTNESS_BINS.map((bin, i) => {
+        const bc = evals.constant.bins[i];
+        const br = evals.ridge.bins[i];
+        const bk = evals.knn.bins[i];
+        const ba = active.bins[i];
+        return `<tr>
+          <td>${bin.label}</td>
+          <td class="mono">${ba.count}</td>
+          <td class="mono">${ba.count ? fmt(bc.maeMedian, 3) : '—'}</td>
+          <td class="mono">${ba.count ? fmt(br.maeMedian, 3) : '—'}</td>
+          <td class="mono">${ba.count ? fmt(bk.maeMedian, 3) : '—'}</td>
+          <td class="mono">${ba.count ? fmt(ba.nmad, 3) : '—'}</td>
+          <td class="mono">${ba.count ? fmt(ba.bias, 3) : '—'}</td>
+          <td class="mono">${ba.count ? fmt(ba.outlierFrac * 100, 1) + '%' : '—'}</td>
+        </tr>`;
+      }).join('');
+    } catch (err) {
+      showError($('errorBox'), err.message);
+    }
+  }
+
+  ['splitSelect', 'rcutInput', 'modelSelect', 'chkSentinels', 'chkDedup', 'chkQso', 'chkLeak'].forEach((id) => {
+    $(id).oninput = render;
+    $(id).onchange = render;
+  });
+  window.addEventListener('resize', render);
+  render();
+})();
+if (window.DataSim) window.DataSim.mount('d10');
+</script>
+</html>
