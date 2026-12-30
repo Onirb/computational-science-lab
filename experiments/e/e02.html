@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E02 · Cargas combinadas, cortante e momento fletor · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E02">Catálogo</a>
+    <a href="e01.html">← E01</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Como cargas combinadas moldam o cortante e o momento de uma viga?</h1>
+<p>Combine carregamentos distribuídos (trapezoidal parcial, degraus de patamar/lance, linear ou parabólico), carga concentrada <code>P</code>, binário aplicado <code>M₀</code> e balanço (<code>x_B &lt; L</code>). Veja ao vivo os saltos exatos em <code>V(x)</code> e <code>M(x)</code>, a linha elástica qualitativa e por que substituir tudo por uma resultante única falha nos esforços internos.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Vigas reais raramente têm só carga uniforme: degraus de escada, pilares apoiados, binários e balanços geram saltos bruscos em <code>V(x)</code> e <code>M(x)</code> e momentos negativos que a resultante única esconde.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Inclui a reprodução do memorial <em>Escada Concreto II</em> (UNIT, 2017/2): patamar de <code>6,55 kN/m²</code> (<code>1,25 m</code>) + lance de <code>10,23 kN/m²</code> (<code>2,40 m</code>), além de casos da lista de Resistência dos Materiais.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Alterne os presets acima, arraste <code>x_B &lt; L</code> para criar um balanço e clique em <em>Animar corte x(t)</em> para percorrer os saltos de cortante e momento ao longo da viga.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros geométricos e de carregamento">
+  <div class="row" style="margin-bottom:8px">
+    <h2>Cenários, geometria da viga e ações combinadas</h2>
+    <small id="presetLabel" class="mono gold"></small>
+  </div>
+  <div class="presets" style="margin-top:0;margin-bottom:12px">
+    <button type="button" data-complex="mista_pontual_momento" class="btn-primary">Mista (trapézio + P + M₀)</button>
+    <button type="button" data-complex="escada_2017">Escada 2017 (degraus)</button>
+    <button type="button" data-complex="balanco_rm">Viga em balanço</button>
+    <button type="button" data-complex="parabolica_arco">Carga parabólica</button>
+    <button type="button" data-complex="trapezio_classico">Trapézio clássico</button>
+  </div>
+
+  <div class="controls">
+    <label class="field">
+      <span>Perfil distribuído w(x)</span>
+      <select id="profileSelect">
+        <option value="partial" selected>Trapézio parcial (0 → x_div)</option>
+        <option value="stepped">Degraus (patamar + lance)</option>
+        <option value="linear">Linear completo (0 → L)</option>
+        <option value="parabolic">Parabólica (base + arco)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Vão total L (m): <output id="spanOut" class="mono gold"></output></span>
+      <input type="range" id="spanInput" min="2" max="12" step="0.05" value="6">
+    </label>
+    <label class="field">
+      <span>Apoio B x_B (m): <output id="xBOut" class="mono gold"></output></span>
+      <input type="range" id="xBInput" min="1.5" max="12" step="0.05" value="6">
+    </label>
+    <label class="field">
+      <span>Transição x_div (m): <output id="splitOut" class="mono gold"></output></span>
+      <input type="range" id="splitInput" min="0.5" max="12" step="0.05" value="4.2">
+    </label>
+  </div>
+
+  <div class="controls">
+    <label class="field">
+      <span>Carga w_A (kN/m): <output id="wAOut" class="mono gold"></output></span>
+      <input type="range" id="wAInput" min="0" max="30" step="0.01" value="6">
+    </label>
+    <label class="field">
+      <span>Carga w_B / arco (kN/m): <output id="wBOut" class="mono gold"></output></span>
+      <input type="range" id="wBInput" min="0" max="30" step="0.01" value="14">
+    </label>
+    <label class="field">
+      <span>Carga pontual P (kN): <output id="pointPOut" class="mono coral"></output></span>
+      <input type="range" id="pointPInput" min="0" max="50" step="1" value="22">
+    </label>
+    <label class="field">
+      <span>Posição x_P (m): <output id="pointXOut" class="mono coral"></output></span>
+      <input type="range" id="pointXInput" min="0" max="12" step="0.05" value="4.5">
+    </label>
+  </div>
+
+  <div class="controls controls-3">
+    <label class="field">
+      <span>Binário M₀ horário (kN·m): <output id="momentM0Out" class="mono mint"></output></span>
+      <input type="range" id="momentM0Input" min="-40" max="40" step="1" value="18">
+    </label>
+    <label class="field">
+      <span>Posição x_M (m): <output id="momentXOut" class="mono mint"></output></span>
+      <input type="range" id="momentXInput" min="0" max="12" step="0.05" value="2">
+    </label>
+    <div class="field">
+      <label class="check"><input type="checkbox" id="constResultantChk"> Manter R constante (modo clássico)</label>
+      <label class="check"><input type="checkbox" id="showEquivChk" checked> Sobrepor resultante equivalente R em x̄</label>
+    </div>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Diagrama da viga e cargas combinadas">
+    <div class="row">
+      <h2>Viga, ações aplicadas e linha elástica qualitativa</h2>
+      <div class="legend" style="font-size:12.5px">
+        <span class="mint">■ w(x)</span>
+        <span class="coral">▼ P</span>
+        <span class="gold">↻ M₀ / R</span>
+      </div>
+    </div>
+    <canvas id="beamCanvas" class="canvas-tall" role="img" aria-label="Viga com apoios A e B, perfil distribuído, carga pontual P, binário M0, linha elástica qualitativa e reações verticais."></canvas>
+    <small id="beamCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Esforços internos comparados">
+    <div class="row">
+      <h2 id="internalTitle">Diagramas empilhados: Cortante V(x) e Momento M(x)</h2>
+      <div class="legend" style="font-size:12.5px">
+        <span class="mint">━ Real</span>
+        <span class="coral">┈ Resultante única</span>
+      </div>
+    </div>
+    <canvas id="internalCanvas" class="canvas-tall" role="img" aria-label="Diagramas empilhados de esforço cortante V(x) e momento fletor M(x) com saltos em cargas pontuais, apoios e binários."></canvas>
+    <small id="internalCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar corte x(t)</button>
+  <input type="range" id="morphRange" min="0" max="1" step="0.005" value="0.35" aria-label="Posição do corte ou transição uniforme para triângulo">
+  <output id="morphOut" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Resultante vertical (ΣF)</span><b id="statR" class="mint"></b></div>
+  <div><span>Centroide / Apoios (R_A / R_B)</span><b id="statReactions" class="gold"></b></div>
+  <div><span>Cortante máx. |V|_máx</span><b id="statShear" class="mint"></b></div>
+  <div><span>M⁺_máx / M⁻_mín</span><b id="statMomentRange" class="coral"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Equivalência externa e esforços internos">
+  <div class="row">
+    <h2>Equilíbrio global, saltos e comparação com resultante única</h2>
+    <small id="numericCrossCheck" class="mono"></small>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Grandeza</th>
+          <th>Ação combinada real</th>
+          <th>Resultante única em x̄</th>
+          <th>Observação física</th>
+        </tr>
+      </thead>
+      <tbody id="compareBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Auditoria do caso real: Escada Concreto II (UNIT, 2017/2)</summary>
+  <p>O cálculo considera uma faixa de 1 m de largura para converter as cargas de kN/m² em kN/m. O exemplo <strong>Escada 2017 (degraus)</strong> reproduz diretamente o memorial <em>Medida de Eficiência — Dimensionamento de Escada</em> (UNIT, 2017/2): patamar de <code>1,25 m</code> com carga de <code>6,55 kN/m²</code> (peso próprio <code>3,00</code> + revestimento <code>0,85</code> + reboco <code>0,20</code> + acidental <code>2,50</code>) seguido de lance inclinado de <code>2,40 m</code> com <code>10,23 kN/m²</code> (PP projetado <code>3,43</code> + degraus <code>2,00</code> + peitoril <code>1,25</code> + revestimento <code>0,85</code> + reboco <code>0,20</code> + acidental <code>2,50</code>).</p>
+  <p><strong>Achados de auditoria:</strong> (1) o vão líquido adotado no início é <code>l = 3,52 m</code>, mas a soma usada nas reações é <code>1,25 + 2,40 = 3,65 m</code>; (2) na equação da reação direita o rótulo foi digitado como <code>R_A</code> em vez de <code>R_B</code>; (3) as reações calculadas são próximas às do memorial: <code>R_A = 14,86 kN/m</code> (memorial <code>14,85</code>), <code>R_B = 17,88 kN/m</code> (<code>17,88</code>) e <code>M_máx = 15,63 kN·m/m</code> em <code>1,75 m</code> do apoio direito — enquanto substituir tudo por uma resultante única elevaria o momento para <code>29,62 kN·m/m</code> (<code>+89,5%</code>).</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Solver isostático analítico + quadratura de Simpson 1/3 composta por trechos (dividida exatamente em <code>x_div</code> nos perfis descontínuos <code>stepped</code> e <code>partial</code>, com fechamento de equilíbrio <code>&lt; 10⁻¹¹</code>). Os demais casos derivam de <em>Resistência dos Materiais I</em> (balanço e cargas lineares/parabólicas) e da <em>Lista 02</em>.</p>
+  <p>Hipóteses: viga plana isostática de Euler–Bernoulli (<code>A</code> articulado em <code>x = 0</code>, <code>B</code> apoio móvel em <code>x = x_B</code>), desprezando deformação por cisalhamento, apoios elásticos e efeitos de segunda ordem. Este experimento <strong>não substitui dimensionamento estrutural normativo (NBR 6118)</strong>.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e02.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const beamCanvas = $("beamCanvas");
+  const internalCanvas = $("internalCanvas");
+  const { sizeCanvas, drawArrow } = LabUI;
+  const fmt = (v, d = 2) => LabUI.fmt(v, d);
+  const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+  let currentPresetId = "mista_pontual_momento";
+  let currentCfg = null;
+  let currentSummary = null;
+  let currentSeries = null;
+  let animFrame = 0;
+
+  const COLORS = {
+    bg: "#040508",
+    grid: "rgba(156,196,255,0.09)",
+    axis: "rgba(255,255,255,0.22)",
+    ink: "#f5f1e8",
+    muted: "#8f97a8",
+    amber: "#e8b86d",
+    blue: "#9cc4ff",
+    teal: "#7fdcc9",
+    coral: "#e07a5f",
+    violet: "#b39dff",
+  };
+
+  function isClassicMorphMode() {
+    return currentPresetId === "trapezio_classico" && currentCfg && currentCfg.profile === "linear" && currentCfg.pointP === 0 && currentCfg.momentM0 === 0;
+  }
+
+  function readCfgFromDom() {
+    const L = Number($("spanInput").value);
+    // Keep position slider maxima synced to L
+    for (const id of ["xBInput", "splitInput", "pointXInput", "momentXInput"]) {
+      const el = $(id);
+      if (Number(el.max) !== L) el.max = String(L);
+      if (Number(el.value) > L) el.value = String(L);
+    }
+    const xB = Math.min(L, Math.max(1.0, Number($("xBInput").value)));
+    const splitX = Math.min(L, Math.max(0.2, Number($("splitInput").value)));
+    const pointX = Math.min(L, Math.max(0, Number($("pointXInput").value)));
+    const momentX = Math.min(L, Math.max(0, Number($("momentXInput").value)));
+    return {
+      L,
+      xB,
+      profile: $("profileSelect").value,
+      splitX,
+      wA: Number($("wAInput").value),
+      wB: Number($("wBInput").value),
+      pointP: Number($("pointPInput").value),
+      pointX,
+      momentM0: Number($("momentM0Input").value),
+      momentX,
+    };
+  }
+
+  function drawSupport(ctx, px, y, roller) {
+    ctx.fillStyle = "#9ba7bc";
+    ctx.beginPath();
+    ctx.moveTo(px, y + 3);
+    ctx.lineTo(px - 10, y + 17);
+    ctx.lineTo(px + 10, y + 17);
+    ctx.closePath();
+    ctx.fill();
+    if (roller) {
+      ctx.strokeStyle = "#9ba7bc";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px - 12, y + 21);
+      ctx.lineTo(px + 12, y + 21);
+      ctx.stroke();
+    }
+  }
+
+  function drawCoupleArc(ctx, px, py, mVal) {
+    const cw = mVal >= 0;
+    ctx.strokeStyle = COLORS.violet;
+    ctx.fillStyle = COLORS.violet;
+    ctx.lineWidth = 2.2;
+    const r = 17;
+    ctx.beginPath();
+    ctx.arc(px, py, r, Math.PI * 1.12, Math.PI * 1.92);
+    ctx.stroke();
+    const tipAng = cw ? Math.PI * 1.92 : Math.PI * 1.12;
+    const tx = px + Math.cos(tipAng) * r;
+    const ty = py + Math.sin(tipAng) * r;
+    const dir = cw ? tipAng + Math.PI / 2 : tipAng - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - 7 * Math.cos(dir - 0.5), ty - 7 * Math.sin(dir - 0.5));
+    ctx.lineTo(tx - 7 * Math.cos(dir + 0.5), ty - 7 * Math.sin(dir + 0.5));
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = "600 11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`M₀=${fmt(mVal, 0)}`, px, py - r - 6);
+  }
+
+  function drawBeam(summary, series, cutX) {
+    const { ctx, w, h } = sizeCanvas(beamCanvas);
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const cfg = summary.cfg;
+    const pad = { l: 42, r: 34, t: 42, b: 82 };
+    const plotW = w - pad.l - pad.r;
+    const beamY = h - pad.b;
+    const maxLoadH = Math.max(46, beamY - pad.t - 34);
+    const maxW = Math.max(8, ...series.map((s) => s.w));
+    const X = (x) => pad.l + (x / cfg.L) * plotW;
+    const Yw = (wv) => beamY - (wv / maxW) * maxLoadH;
+
+    // Grid
+    ctx.strokeStyle = COLORS.grid;
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = pad.l + (plotW * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.t - 10);
+      ctx.lineTo(gx, beamY);
+      ctx.stroke();
+      ctx.fillStyle = COLORS.muted;
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${fmt((cfg.L * i) / 4, 2)} m`, gx, h - 10);
+    }
+
+    // Highlight overhang region if xB < L
+    if (summary.hasOverhang) {
+      ctx.fillStyle = "rgba(224,122,95,0.08)";
+      ctx.fillRect(X(cfg.xB), pad.t - 8, X(cfg.L) - X(cfg.xB), beamY - (pad.t - 8));
+      ctx.fillStyle = COLORS.coral;
+      ctx.font = "10.5px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("balanço", (X(cfg.xB) + X(cfg.L)) / 2, pad.t + 2);
+    }
+
+    // Distributed load fill
+    ctx.fillStyle = "rgba(156,196,255,0.16)";
+    ctx.strokeStyle = COLORS.blue;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(X(0), beamY);
+    for (let i = 0; i <= 100; i++) {
+      const xi = (cfg.L * i) / 100;
+      const wi = E02.loadIntensityAt(cfg, xi);
+      ctx.lineTo(X(xi), Yw(wi));
+    }
+    ctx.lineTo(X(cfg.L), beamY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Distributed arrows
+    for (let i = 0; i <= 12; i++) {
+      const xi = (cfg.L * i) / 12;
+      const wi = E02.loadIntensityAt(cfg, xi);
+      const topY = Yw(wi);
+      if (beamY - topY >= 10) {
+        drawArrow(ctx, X(xi), topY, X(xi), beamY - 3, COLORS.blue);
+      }
+    }
+
+    // Equivalent resultant R
+    if ($("showEquivChk").checked && summary.xBarTotal !== null && summary.totalVertical > 0) {
+      const xC = X(summary.xBarTotal);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "rgba(232,184,109,0.52)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(xC, pad.t - 10);
+      ctx.lineTo(xC, beamY + 14);
+      ctx.stroke();
+      ctx.restore();
+      const topR = Math.max(pad.t - 16, beamY - maxLoadH - 22);
+      drawArrow(ctx, xC, topR, xC, beamY - 4, COLORS.amber);
+      ctx.fillStyle = COLORS.amber;
+      ctx.font = "600 11px system-ui, sans-serif";
+      const frac = summary.xBarTotal / cfg.L;
+      ctx.textAlign = frac > 0.72 ? "right" : frac < 0.28 ? "left" : "center";
+      ctx.fillText(`R=${fmt(summary.totalVertical, 1)} kN @ ${fmt(summary.xBarTotal, 2)} m`, xC, topR - 5);
+    }
+
+    // Point load P
+    if (cfg.pointP > 0) {
+      const xp = X(cfg.pointX);
+      const pyTop = Math.max(pad.t - 14, beamY - maxLoadH - 28);
+      drawArrow(ctx, xp, pyTop, xp, beamY - 4, COLORS.coral);
+      ctx.fillStyle = COLORS.coral;
+      ctx.font = "600 11.5px ui-monospace, Consolas, monospace";
+      ctx.textAlign = cfg.pointX > cfg.L * 0.8 ? "right" : "center";
+      ctx.fillText(`P=${fmt(cfg.pointP, 0)} kN`, xp, pyTop - 4);
+    }
+
+    // Applied moment M0
+    if (Math.abs(cfg.momentM0) > 0) {
+      drawCoupleArc(ctx, X(cfg.momentX), beamY, cfg.momentM0);
+    }
+
+    // Qualitative deflected elastic line (schematic curvature from M(x))
+    const maxMAbs = Math.max(1, Math.abs(summary.maxMomentPos), Math.abs(summary.minMomentNeg));
+    ctx.save();
+    ctx.strokeStyle = "rgba(127,220,201,0.55)";
+    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    let vInt = 0;
+    let slope = 0;
+    const nDef = 60;
+    const dx = cfg.L / nDef;
+    const ys = [];
+    for (let i = 0; i <= nDef; i++) {
+      const xi = i * dx;
+      const pt = E02.evaluateComplexPoint(cfg, xi, "right");
+      slope += (-pt.M / maxMAbs) * dx;
+      vInt += slope * dx;
+      ys.push(vInt);
+    }
+    const iB = Math.round((cfg.xB / cfg.L) * nDef);
+    const vB = ys[Math.min(nDef, iB)] || 0;
+    const c1 = -vB / Math.max(1e-6, cfg.xB);
+    const defVals = ys.map((v, i) => v + c1 * (i * dx));
+    const maxDef = Math.max(1e-6, ...defVals.map((v) => Math.abs(v)));
+    for (let i = 0; i <= nDef; i++) {
+      const xi = i * dx;
+      const dy = (defVals[i] / maxDef) * 18;
+      const px = X(xi);
+      const py = beamY + dy;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Beam bar
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(X(0), beamY);
+    ctx.lineTo(X(cfg.L), beamY);
+    ctx.stroke();
+
+    // Supports
+    drawSupport(ctx, X(0), beamY, false);
+    drawSupport(ctx, X(cfg.xB), beamY, true);
+
+    // Reactions (flip arrow downward if negative)
+    const maxR = Math.max(Math.abs(summary.rA), Math.abs(summary.rB), 1);
+    const drawReac = (px, val, label, align) => {
+      const len = 14 + (Math.abs(val) / maxR) * 18;
+      const yTop = beamY + 24;
+      if (val >= 0) drawArrow(ctx, px, yTop + len, px, yTop, COLORS.teal);
+      else drawArrow(ctx, px, yTop, px, yTop + len, COLORS.coral);
+      ctx.fillStyle = val >= 0 ? COLORS.teal : COLORS.coral;
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = align;
+      ctx.fillText(`${label}=${fmt(val, 1)}`, px + (align === "left" ? 12 : align === "right" ? -12 : 0), yTop + 14);
+    };
+    drawReac(X(0), summary.rA, "R_A", "left");
+    drawReac(X(cfg.xB), summary.rB, "R_B", summary.xB > cfg.L * 0.72 ? "right" : "left");
+
+    // Moving cut section cursor
+    const cx = X(cutX);
+    ctx.strokeStyle = "rgba(232,184,109,0.72)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx, pad.t - 6);
+    ctx.lineTo(cx, beamY + 12);
+    ctx.stroke();
+
+    const cutPt = E02.evaluateComplexPoint(cfg, cutX, "right");
+    $("beamCaption").textContent =
+      `Corte x = ${fmt(cutX, 2)} m → w(x) = ${fmt(cutPt.w, 2)} kN/m · V(x) = ${fmt(cutPt.V, 2)} kN · M(x) = ${fmt(cutPt.M, 2)} kN·m.`;
+  }
+
+  function drawInternal(summary, series, cutX) {
+    const { ctx, w, h } = sizeCanvas(internalCanvas);
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const cfg = summary.cfg;
+    const padL = 50;
+    const padR = 16;
+    const plotW = w - padL - padR;
+    const X = (x) => padL + (x / cfg.L) * plotW;
+
+    const topPanel = { y0: 22, y1: Math.floor(h * 0.45) };
+    const botPanel = { y0: Math.floor(h * 0.56), y1: h - 26 };
+
+    const drawSub = (panel, keyReal, keyEq, title, unit) => {
+      let yMin = 0;
+      let yMax = 0;
+      for (const pt of series) {
+        yMin = Math.min(yMin, pt[keyReal], $("showEquivChk").checked ? pt[keyEq] : 0);
+        yMax = Math.max(yMax, pt[keyReal], $("showEquivChk").checked ? pt[keyEq] : 0);
+      }
+      const sp = Math.max(1e-6, yMax - yMin);
+      yMin -= sp * 0.12;
+      yMax += sp * 0.14;
+      const Y = (v) => panel.y1 - ((v - yMin) / (yMax - yMin)) * (panel.y1 - panel.y0);
+      const yZero = Y(0);
+
+      // Grid & zero axis
+      ctx.strokeStyle = COLORS.grid;
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gx = padL + (plotW * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(gx, panel.y0);
+        ctx.lineTo(gx, panel.y1);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = COLORS.axis;
+      ctx.beginPath();
+      ctx.moveTo(padL, yZero);
+      ctx.lineTo(w - padR, yZero);
+      ctx.stroke();
+
+      // Filled area for real diagram (positive teal/amber, negative coral)
+      for (let i = 0; i < series.length - 1; i++) {
+        const a = series[i];
+        const b = series[i + 1];
+        const avg = 0.5 * (a[keyReal] + b[keyReal]);
+        ctx.fillStyle = keyReal === "M"
+          ? (avg >= 0 ? "rgba(232,184,109,0.20)" : "rgba(224,122,95,0.24)")
+          : (avg >= 0 ? "rgba(127,220,201,0.16)" : "rgba(156,196,255,0.18)");
+        ctx.beginPath();
+        ctx.moveTo(X(a.x), yZero);
+        ctx.lineTo(X(a.x), Y(a[keyReal]));
+        ctx.lineTo(X(b.x), Y(b[keyReal]));
+        ctx.lineTo(X(b.x), yZero);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Equivalent dashed curve
+      if ($("showEquivChk").checked) {
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = "rgba(224,122,95,0.75)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        series.forEach((pt, idx) => {
+          const px = X(pt.x);
+          const py = Y(pt[keyEq]);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Real solid curve
+      ctx.strokeStyle = keyReal === "M" ? COLORS.amber : COLORS.teal;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      series.forEach((pt, idx) => {
+        const px = X(pt.x);
+        const py = Y(pt[keyReal]);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+
+      // Peak & inflection dots on M(x)
+      if (keyReal === "M") {
+        if (summary.maxMomentPos > 0.01) {
+          ctx.fillStyle = COLORS.amber;
+          ctx.beginPath();
+          ctx.arc(X(summary.xMaxMomentPos), Y(summary.maxMomentPos), 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (summary.minMomentNeg < -0.01) {
+          ctx.fillStyle = COLORS.coral;
+          ctx.beginPath();
+          ctx.arc(X(summary.xMinMomentNeg), Y(summary.minMomentNeg), 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (summary.inflectionX !== null) {
+          ctx.fillStyle = COLORS.ink;
+          ctx.beginPath();
+          ctx.arc(X(summary.inflectionX), yZero, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Moving cursor dot
+      const cutPt = E02.evaluateComplexPoint(cfg, cutX, "right");
+      ctx.strokeStyle = "rgba(232,184,109,0.55)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(X(cutX), panel.y0);
+      ctx.lineTo(X(cutX), panel.y1);
+      ctx.stroke();
+      ctx.fillStyle = COLORS.ink;
+      ctx.beginPath();
+      ctx.arc(X(cutX), Y(cutPt[keyReal]), 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Labels
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = COLORS.ink;
+      ctx.textAlign = "left";
+      ctx.fillText(`${title} (${unit})`, padL, panel.y0 - 6);
+      ctx.fillStyle = COLORS.muted;
+      ctx.textAlign = "right";
+      ctx.fillText(fmt(yMax, 1), padL - 6, panel.y0 + 9);
+      ctx.fillText(fmt(yMin, 1), padL - 6, panel.y1);
+    };
+
+    drawSub(topPanel, "V", "vEq", "Cortante V(x)", "kN");
+    drawSub(botPanel, "M", "mEq", "Momento Fletor M(x)", "kN·m");
+
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    for (let i = 0; i <= 4; i++) {
+      const xv = (cfg.L * i) / 4;
+      ctx.fillText(`${fmt(xv, 1)} m`, X(xv), h - 8);
+    }
+
+    const negTxt = summary.minMomentNeg < -0.01 ? ` · M⁻_mín = ${fmt(summary.minMomentNeg, 2)} kN·m em ${fmt(summary.xMinMomentNeg, 2)} m` : "";
+    const infTxt = summary.inflectionX !== null ? ` · inflexão M=0 em ${fmt(summary.inflectionX, 2)} m` : "";
+    $("internalCaption").textContent =
+      `M⁺_máx = ${fmt(Math.max(0, summary.maxMomentPos), 2)} kN·m (em ${fmt(summary.xMaxMomentPos, 2)} m)${negTxt}${infTxt}.`;
+  }
+
+  function render() {
+    try {
+      currentCfg = readCfgFromDom();
+      const cfg = currentCfg;
+      $("spanOut").textContent = fmt(cfg.L, 2);
+      $("xBOut").textContent = fmt(cfg.xB, 2);
+      $("splitOut").textContent = fmt(cfg.splitX, 2);
+      $("wAOut").textContent = fmt(cfg.wA, 2);
+      $("wBOut").textContent = fmt(cfg.wB, 2);
+      $("pointPOut").textContent = fmt(cfg.pointP, 0);
+      $("pointXOut").textContent = fmt(cfg.pointX, 2);
+      $("momentM0Out").textContent = fmt(cfg.momentM0, 0);
+      $("momentXOut").textContent = fmt(cfg.momentX, 2);
+
+      const u = Number($("morphRange").value);
+      const cutX = u * cfg.L;
+      $("morphOut").textContent = isClassicMorphMode() ? `transição = ${fmt(u * 100, 0)}%` : `x = ${fmt(cutX, 2)} m`;
+
+      currentSummary = E02.solveComplexBeam(cfg, 400);
+      currentSeries = E02.sampleComplexBeam(cfg, 180);
+      showError("");
+
+      $("statR").textContent = `${fmt(currentSummary.totalVertical, 2)} kN`;
+      $("statReactions").textContent = `${fmt(currentSummary.rA, 2)} / ${fmt(currentSummary.rB, 2)} kN`;
+      $("statShear").textContent = `${fmt(currentSummary.maxShearAbs, 2)} kN`;
+      $("statMomentRange").textContent =
+        `${fmt(Math.max(0, currentSummary.maxMomentPos), 2)} / ${fmt(Math.min(0, currentSummary.minMomentNeg), 2)} kN·m`;
+
+      $("numericCrossCheck").textContent =
+        `Equilíbrio: |ΔΣF| = ${currentSummary.eqForceResidual.toExponential(1)} · |ΔΣM| = ${currentSummary.eqMomentResidual.toExponential(1)}`;
+
+      const ratioTxt = currentSummary.momentRatio !== null
+        ? `${fmt(currentSummary.momentRatio, 2)}× vs. M⁺_máx`
+        : "dominado por M⁻ / M₀";
+      const rows = [
+        ["Resultante vertical (kN)", fmt(currentSummary.totalVertical, 3), fmt(currentSummary.totalVertical, 3), "Idêntica (ΣF_y)"],
+        ["Centroide global x̄ (m)", currentSummary.xBarTotal !== null ? fmt(currentSummary.xBarTotal, 3) : "—", currentSummary.xBarTotal !== null ? fmt(currentSummary.xBarTotal, 3) : "—", "Linha de ação equivalente"],
+        ["Reações R_A / R_B (kN)", `${fmt(currentSummary.rA, 2)} / ${fmt(currentSummary.rB, 2)}`, `${fmt(currentSummary.rA, 2)} / ${fmt(currentSummary.rB, 2)}`, currentSummary.rA < 0 ? "R_A puxa para baixo (balanço)" : "Equivalência externa exata"],
+        ["Cortante máx. |V|_máx (kN)", fmt(currentSummary.maxShearAbs, 3), fmt(Math.max(Math.abs(currentSummary.rA), Math.abs(currentSummary.rB)), 3), cfg.pointP > 0 ? `Salto −${fmt(cfg.pointP, 0)} kN em x_P` : "Variação contínua / apoio"],
+        ["M⁺_máx (kN·m)", fmt(Math.max(0, currentSummary.maxMomentPos), 3), fmt(currentSummary.equivMaxMoment, 3), ratioTxt],
+        ["M⁻_mín (kN·m)", fmt(Math.min(0, currentSummary.minMomentNeg), 3), "—", currentSummary.inflectionX !== null ? `Inflexão M=0 em ${fmt(currentSummary.inflectionX, 2)} m` : (Math.abs(cfg.momentM0) > 0 ? `Salto +${fmt(cfg.momentM0, 0)} em x_M` : "Sem tração superior")],
+      ];
+      $("compareBody").innerHTML = rows
+        .map((r) => `<tr><td>${r[0]}</td><td class="num mint">${r[1]}</td><td class="num coral">${r[2]}</td><td>${r[3]}</td></tr>`)
+        .join("");
+
+      drawBeam(currentSummary, currentSeries, cutX);
+      drawInternal(currentSummary, currentSeries, cutX);
+    } catch (err) {
+      showError(err.message);
+    }
+  }
+
+  function applyPreset(id) {
+    stopAnim();
+    const p = E02.COMPLEX_PRESETS[id];
+    if (!p) return;
+    currentPresetId = id;
+    $("spanInput").max = "12";
+    $("spanInput").value = String(p.L);
+    for (const key of ["xBInput", "splitInput", "pointXInput", "momentXInput"]) {
+      $(key).max = String(p.L);
+    }
+    $("profileSelect").value = p.profile;
+    $("xBInput").value = String(p.xB);
+    $("splitInput").value = String(p.splitX);
+    $("wAInput").value = String(p.wA);
+    $("wBInput").value = String(p.wB);
+    $("pointPInput").value = String(p.pointP);
+    $("pointXInput").value = String(p.pointX);
+    $("momentM0Input").value = String(p.momentM0);
+    $("momentXInput").value = String(p.momentX);
+    $("morphRange").value = id === "trapezio_classico" ? String(p.morph) : "0.35";
+    $("presetLabel").textContent = p.label;
+    document.querySelectorAll("[data-complex]").forEach((btn) => {
+      btn.classList.toggle("btn-primary", btn.dataset.complex === id);
+    });
+    render();
+  }
+
+  function stopAnim() {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    $("play").textContent = isClassicMorphMode() ? "Animar transição" : "Animar corte x(t)";
+  }
+
+  $("play").onclick = () => {
+    if (animFrame) {
+      stopAnim();
+      return;
+    }
+    let u = Number($("morphRange").value);
+    if (u >= 0.99) u = 0;
+    const startTs = performance.now();
+    const dur = 3600 * (1 - u);
+    $("play").textContent = "Pausar";
+    const tick = (now) => {
+      const frac = dur > 0 ? Math.min(1, (now - startTs) / dur) : 1;
+      const val = u + (1 - u) * frac;
+      $("morphRange").value = val.toFixed(3);
+      if (isClassicMorphMode()) {
+        const { wA, wB } = E02.morphUniformToTriangle(val, 10, $("constResultantChk").checked);
+        $("wAInput").value = wA.toFixed(1);
+        $("wBInput").value = wB.toFixed(1);
+      }
+      render();
+      if (frac >= 1) {
+        stopAnim();
+        return;
+      }
+      animFrame = requestAnimationFrame(tick);
+    };
+    animFrame = requestAnimationFrame(tick);
+  };
+
+  $("morphRange").addEventListener("input", () => {
+    stopAnim();
+    if (isClassicMorphMode()) {
+      const val = Number($("morphRange").value);
+      const { wA, wB } = E02.morphUniformToTriangle(val, 10, $("constResultantChk").checked);
+      $("wAInput").value = wA.toFixed(1);
+      $("wBInput").value = wB.toFixed(1);
+    }
+    render();
+  });
+
+  for (const id of [
+    "profileSelect", "spanInput", "xBInput", "splitInput",
+    "wAInput", "wBInput", "pointPInput", "pointXInput",
+    "momentM0Input", "momentXInput", "constResultantChk", "showEquivChk",
+  ]) {
+    $(id).addEventListener("input", () => { stopAnim(); render(); });
+    $(id).addEventListener("change", () => { stopAnim(); render(); });
+  }
+
+  document.querySelectorAll("[data-complex]").forEach((btn) => {
+    btn.addEventListener("click", () => applyPreset(btn.dataset.complex));
+  });
+
+  $("resetBtn").onclick = () => applyPreset("mista_pontual_momento");
+
+  new ResizeObserver(() => {
+    if (currentSummary && currentSeries) {
+      const cutX = Number($("morphRange").value) * currentCfg.L;
+      drawBeam(currentSummary, currentSeries, cutX);
+      drawInternal(currentSummary, currentSeries, cutX);
+    }
+  }).observe(beamCanvas);
+
+  applyPreset("mista_pontual_momento");
+})();
+</script>
+</html>

@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E01 · Resistência do concreto e vazamento por mistura · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E01">Catálogo</a>
+    <a href="e02.html">E02 · Cargas →</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>O modelo prevê a resistência de uma mistura nova?</h1>
+<p>Com a base pública de <strong>I-Cheng Yeh (1998, UCI CC BY 4.0)</strong>, os <code>1.030</code> registros representam apenas <code>428</code> composições distintas medidas em várias idades de cura. Compare a <strong>divisão aleatória</strong> (que vaza a mesma mistura entre treino e teste) com a <strong>divisão agrupada por mistura</strong> (<code>validação por grupos</code>), destacando erros por idade e por faixa de resistência.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Misturas de concreto repetidas em idades diferentes vazam entre treino e teste num split aleatório, inflando a acurácia aparente sem prever bem uma mistura nova.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Base pública UCI #165 (I-Cheng Yeh, 1998, 1.030 ensaios, 428 misturas únicas) comparando split aleatório contra validação por grupos.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Alterne entre modelos aleatório e validação por grupos, filtre por idade e observe as réplicas da mesma mistura na simulação.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Filtros interativos de avaliação">
+  <h2>Filtros de divisão, modelo, idade e faixa de resistência</h2>
+  <div class="controls">
+    <div class="field">
+      <span>Estratégia de validação</span>
+      <div class="row" style="justify-content:flex-start;margin-top:4px">
+        <button type="button" id="splitGroup" class="btn-primary">Agrupada por mistura</button>
+        <button type="button" id="splitRandom">Aleatória (vazamento)</button>
+      </div>
+    </div>
+    <label class="field">
+      <span>Modelo</span>
+      <select id="modelSelect">
+        <option value="rf" selected>Floresta aleatória (25 árvores)</option>
+        <option value="tree">Árvore de decisão (CART)</option>
+        <option value="ols_log">OLS + ln(1 + idade)</option>
+        <option value="ols">Regressão linear (OLS)</option>
+        <option value="mean">Referência (média)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Faixa de idade</span>
+      <select id="ageSelect">
+        <option value="all" selected>Todas as idades</option>
+        <option value="d_1_7">≤ 7 dias</option>
+        <option value="d_14_28">14–28 dias</option>
+        <option value="d_56_90">56–90 dias</option>
+        <option value="d_100p">≥ 100 dias</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Faixa de resistência</span>
+      <select id="strSelect">
+        <option value="all" selected>Todas as faixas</option>
+        <option value="low">&lt; 30 MPa</option>
+        <option value="mid">30–60 MPa</option>
+        <option value="high">≥ 60 MPa</option>
+      </select>
+    </label>
+    <div class="field">
+      <span>Visualização direita</span>
+      <div class="row" style="justify-content:flex-start;margin-top:4px">
+        <button type="button" id="chartBars" class="btn-primary">Modelos (RMSE)</button>
+        <button type="button" id="chartScatter">Dispersão (OOF)</button>
+      </div>
+    </div>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Cura do concreto e vazamento entre misturas</h2>
+    <small id="simStatus" class="mono mint">Corpos de prova da mesma mistura curando de 3 a 365 dias entre treino e teste</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Cura do concreto e vazamento entre misturas. Corpos de prova da mesma mistura curando de 3 a 365 dias entre treino e teste."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">Observe como o split aleatório deixa réplicas da mesma mistura nos dois lados, enquanto validação por grupos isola cada traço no teste.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Registros / misturas únicas</span><b id="statSize" class="gold"></b></div>
+  <div><span>RMSE Floresta (aleat. → agrup.)</span><b id="statRF" class="coral"></b></div>
+  <div><span>RMSE alta resist. (≥ 60 MPa)</span><b id="statHigh" class="coral"></b></div>
+  <div><span>Inversão de ranking</span><b id="statFlip" class="mint"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Curva de resistência por idade de uma mistura">
+    <div class="row">
+      <h2>Trajetória de cura de um mesmo traço</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">● Laboratório</span>
+        <span class="gold">━ Aleatório (vazado)</span>
+        <span class="coral">┈ Agrupado (novo)</span>
+      </div>
+    </div>
+    <canvas id="curveCanvas" role="img" aria-label="Curva de resistência à compressão em MPa versus idade em dias para um traço de concreto, comparando laboratório, validação aleatória e validação agrupada por mistura."></canvas>
+    <small id="curveCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Comparação entre modelos e dispersão observado vs previsto">
+    <div class="row">
+      <h2 id="compareTitle">RMSE: divisão aleatória vs. agrupada</h2>
+      <div class="legend" style="font-size:13px" id="compareLegend">
+        <span class="gold">■ Aleatório</span>
+        <span class="coral">■ Agrupado (mistura)</span>
+      </div>
+    </div>
+    <canvas id="compareCanvas" role="img" aria-label="Gráfico comparativo de erro RMSE entre modelos ou gráfico de dispersão observado versus previsto colorido por faixa de resistência."></canvas>
+    <small id="compareCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="playBtn">Animar cura (1 → 365 dias)</button>
+  <label style="display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0;max-width:100%">
+    <span style="font-size:13px;color:#b4c9db;flex-shrink:0">Traço:</span>
+    <select id="mixSelect" style="flex:1;min-width:0;max-width:100%"></select>
+  </label>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Tabela comparativa de modelos">
+  <div class="row">
+    <h2>Desempenho médio em validação cruzada (5 folds × 3 sementes)</h2>
+    <small id="cvSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Modelo</th>
+          <th>RMSE aleat. (MPa)</th>
+          <th>RMSE agrup. (MPa)</th>
+          <th>Inflação ΔRMSE</th>
+          <th>R² (aleat. → agrup.)</th>
+          <th>RMSE ≥ 60 MPa (aleat. → agrup.)</th>
+          <th>Rank</th>
+        </tr>
+      </thead>
+      <tbody id="modelBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel" style="margin-top:14px" aria-label="Erro filtrado por faixa de idade">
+  <div class="row">
+    <h2>Erro por faixa de idade (fora da amostra, semente 42)</h2>
+    <small id="ageSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Faixa de idade</th>
+          <th>Registros (n)</th>
+          <th>RMSE (MPa)</th>
+          <th>MAE (MPa)</th>
+          <th>Viés médio (prev − obs)</th>
+        </tr>
+      </thead>
+      <tbody id="ageBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Revisão de literatura: por que a divisão aleatória infla modelos baseados em árvore?</summary>
+  <p>Na base de concreto de <strong>Yeh (1998)</strong>, cerca de <code>76%</code> das linhas compartilham exatamente os sete componentes da mistura com outras idades de cura. Sob divisão aleatória, diferentes idades do <em>mesmo traço físico</em> aparecem no treino e no teste — permitindo que árvores e florestas memorizem a assinatura do traço e apenas interpolam ao longo da idade.</p>
+  <p>Quando aplicamos <strong>validação por grupos por mistura</strong> (zero interseção de traços entre treino e teste), modelos lineares quase não mudam de erro, enquanto modelos flexíveis de árvore sofrem aumento expressivo de RMSE — especialmente em concretos de alta resistência (<code>≥ 60 MPa</code>), muito replicados em várias idades. Neste experimento, isso provoca inclusive uma <strong>inversão de ranking</strong>: a árvore CART vence <code>OLS + ln(1 + idade)</code> na divisão aleatória, mas perde na avaliação sem vazamento.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Dados agregados e previsões fora da amostra gerados por <code>concrete.py</code> a partir do arquivo oficial <code>Concrete_Data.xls</code> (<code>SHA-256: 710076c6…d8e0c4</code>). Atribuição integral: <strong>Prof. I-Cheng Yeh</strong>, <em>"Modeling of strength of high performance concrete using artificial neural networks"</em>, <em>Cement and Concrete Research</em>, Vol. 28, No. 12, pp. 1797–1808 (1998); <a href="https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength">UCI Machine Learning Repository #165</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+  <p>Os modelos em Python puro + NumPy avaliam exclusivamente o protocolo de validação (divisão aleatória vs. agrupada). O estudo não substitui ensaio laboratorial de corpo de prova, ajuste de traço ou normas técnicas (ABNT NBR 12655 / NBR 6118).</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e01-data.js"></script>
+<script src="e01.js"></script>
+<script src="eng-sim.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const curveCanvas = $("curveCanvas");
+const compareCanvas = $("compareCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let currentSplit = "group";
+let currentChart = "bars";
+let animMaxAge = 365;
+let animRunning = false;
+let animFrame = 0;
+
+function drawMixCurve() {
+  const { ctx, w, h } = sizeCanvas(curveCanvas);
+  const pad = { l: 50, r: 22, t: 24, b: 36 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const mix = E01.getMixById($("mixSelect").value);
+  const model = $("modelSelect").value;
+  const pts = mix.points.filter((p) => p.age <= animMaxAge);
+  const allPts = mix.points;
+
+  const maxAge = Math.max(28, ...allPts.map((p) => p.age));
+  const useLog = true;
+  const mapX = (a) => {
+    const num = useLog ? Math.log1p(a) : a;
+    const den = useLog ? Math.log1p(maxAge) : maxAge;
+    return pad.l + (num / den) * plotW;
+  };
+  const vals = allPts.flatMap((p) => [p.obs, p.rfRand, p.rfGroup, p.olsLogGroup, p.treeRand, p.treeGroup]);
+  const maxY = Math.max(30, ...vals) * 1.12;
+  const minY = Math.max(0, Math.min(...vals) * 0.8);
+  const mapY = (s) => h - pad.b - ((s - minY) / (maxY - minY)) * plotH;
+
+  // Grid
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (const ageTick of [1, 3, 7, 14, 28, 90, 180, 365].filter((a) => a <= maxAge * 1.05)) {
+    const gx = mapX(ageTick);
+    ctx.beginPath();
+    ctx.moveTo(gx, pad.t);
+    ctx.lineTo(gx, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${ageTick}d`, gx, h - 12);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const val = minY + ((maxY - minY) * i) / 4;
+    const gy = mapY(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(val, 0), pad.l - 7, gy + 4);
+  }
+
+  const keyRand = model === "tree" ? "treeRand" : model === "ols_log" ? "olsLogRand" : "rfRand";
+  const keyGroup = model === "tree" ? "treeGroup" : model === "ols_log" ? "olsLogGroup" : "rfGroup";
+
+  const drawSeries = (key, color, dash = []) => {
+    if (pts.length === 0) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(mapX(p.age), mapY(p[key]));
+      else ctx.lineTo(mapX(p.age), mapY(p[key]));
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+    pts.forEach((p) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(mapX(p.age), mapY(p[key]), 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  };
+
+  drawSeries(keyRand, "#ffd18c", []);
+  drawSeries(keyGroup, "#ff9d87", [5, 3]);
+
+  // Observed points
+  pts.forEach((p) => {
+    ctx.fillStyle = "#80e2d3";
+    ctx.beginPath();
+    ctx.arc(mapX(p.age), mapY(p.obs), 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("MPa", 8, pad.t + 4);
+
+  const labelMod = model === "tree" ? "CART" : model === "ols_log" ? "OLS+ln" : "Floresta";
+  $("curveCaption").textContent =
+    `${mix.label} (água/agl. ${fmt(mix.waterBinderRatio, 2)}) · exibindo curvas ${labelMod} até ${Math.round(animMaxAge)} dias.`;
+}
+
+function drawCompare() {
+  const { ctx, w, h } = sizeCanvas(compareCanvas);
+  const model = $("modelSelect").value;
+  const ageBucket = $("ageSelect").value;
+  const strengthBucket = $("strSelect").value;
+
+  if (currentChart === "bars") {
+    $("compareTitle").textContent = "RMSE médio: aleatório vs. agrupado";
+    $("compareLegend").innerHTML = '<span class="gold">■ Aleatório</span><span class="coral">■ Agrupado (mistura)</span>';
+
+    const pad = { l: 48, r: 18, t: 24, b: 48 };
+    const plotW = w - pad.l - pad.r;
+    const plotH = h - pad.t - pad.b;
+
+    const rows = E01.getModelComparison();
+    const maxR = Math.max(...rows.map((r) => Math.max(r.random.rmse, r.group.rmse))) * 1.12;
+    const Y = (v) => h - pad.b - (v / maxR) * plotH;
+
+    ctx.strokeStyle = "#223447";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const val = (maxR * i) / 4;
+      const gy = Y(val);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(fmt(val, 0), pad.l - 6, gy + 4);
+    }
+
+    const shortLabels = { mean: "Média", ols: "OLS", ols_log: "OLS+ln", tree: "CART", rf: "Floresta" };
+    const slotW = plotW / rows.length;
+    const barW = Math.min(24, slotW * 0.34);
+
+    rows.forEach((r, idx) => {
+      const cx = pad.l + slotW * (idx + 0.5);
+      const hR = (r.random.rmse / maxR) * plotH;
+      const hG = (r.group.rmse / maxR) * plotH;
+
+      ctx.fillStyle = "#ffd18c";
+      ctx.fillRect(cx - barW - 2, h - pad.b - hR, barW, hR);
+      ctx.fillStyle = "#ff9d87";
+      ctx.fillRect(cx + 2, h - pad.b - hG, barW, hG);
+
+      ctx.fillStyle = r.id === model ? "#80e2d3" : "#b4c9db";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(shortLabels[r.id], cx, h - 22);
+    });
+
+    $("compareCaption").textContent =
+      "Árvore CART e Floresta sofrem o maior salto de RMSE ao impedir vazamento de mistura.";
+  } else {
+    $("compareTitle").textContent = `Dispersão OOF (${currentSplit === "group" ? "agrupado" : "aleatório"})`;
+    $("compareLegend").innerHTML = '<span class="mint">● &lt;30</span><span class="gold">● 30–60</span><span class="coral">● ≥60 MPa</span>';
+
+    const pad = { l: 48, r: 18, t: 24, b: 36 };
+    const plotW = w - pad.l - pad.r;
+    const plotH = h - pad.t - pad.b;
+
+    const filtered = E01.filterPredictions({ model, split: currentSplit, ageBucket, strengthBucket });
+    const X = (v) => pad.l + (v / 88) * plotW;
+    const Y = (v) => h - pad.b - (v / 88) * plotH;
+
+    ctx.strokeStyle = "#223447";
+    ctx.lineWidth = 1;
+    for (let v = 0; v <= 80; v += 20) {
+      const gx = X(v);
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${v}`, gx, h - 12);
+
+      const gy = Y(v);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillText(`${v}`, pad.l - 6, gy + 4);
+    }
+
+    // Identity line
+    ctx.strokeStyle = "rgba(246, 244, 236, 0.45)";
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(X(0), Y(0));
+    ctx.lineTo(X(88), Y(88));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (const p of filtered.points) {
+      ctx.fillStyle = p.obs >= 60 ? "rgba(255,157,135,0.68)" : p.obs >= 30 ? "rgba(255,209,140,0.52)" : "rgba(128,226,211,0.52)";
+      ctx.beginPath();
+      ctx.arc(X(Math.max(0, Math.min(88, p.obs))), Y(Math.max(0, Math.min(88, p.pred))), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    $("compareCaption").textContent =
+      filtered.count > 0
+        ? `n = ${filtered.count} · RMSE = ${fmt(filtered.rmse, 2)} MPa · MAE = ${fmt(filtered.mae, 2)} MPa · R² = ${filtered.r2 !== null ? fmt(filtered.r2, 3) : "—"}.`
+        : "Nenhum registro corresponde aos filtros selecionados.";
+  }
+}
+
+function renderTables() {
+  const ds = E01.getDatasetSummary();
+  const cmp = E01.getModelComparison();
+  const rf = cmp.find((r) => r.id === "rf");
+
+  $("statSize").textContent = `${ds.rows} / ${ds.distinctMixes} (${fmt(ds.sharedMixPct, 1)}% rep.)`;
+  $("statRF").textContent = `${fmt(rf.random.rmse, 2)} → ${fmt(rf.group.rmse, 2)} MPa (+${fmt(rf.rmseInflationPct, 1)}%)`;
+  $("statHigh").textContent = `${fmt(rf.random.rmseHigh, 2)} → ${fmt(rf.group.rmseHigh, 2)} MPa`;
+  $("statFlip").textContent = "CART ↔ OLS+ln";
+
+  $("cvSummary").textContent =
+    `Sobreposição média de traços na divisão aleatória: ${fmt(ds.meanGroupOverlapRandomCVPct, 1)}% · no validação por grupos: ${ds.maxGroupOverlapGroupCV}.`;
+
+  $("modelBody").innerHTML = cmp
+    .map(
+      (r) => `<tr>
+        <td><strong>${r.label}</strong></td>
+        <td class="mono">${fmt(r.random.rmse, 2)} ± ${fmt(r.random.rmseStd, 2)}</td>
+        <td class="mono">${fmt(r.group.rmse, 2)} ± ${fmt(r.group.rmseStd, 2)}</td>
+        <td class="mono">${r.rmseInflationPct >= 0 ? "+" : ""}${fmt(r.rmseInflationPct, 1)}%</td>
+        <td class="mono">${fmt(r.random.r2, 3)} → ${fmt(r.group.r2, 3)}</td>
+        <td class="mono">${fmt(r.random.rmseHigh, 2)} → ${fmt(r.group.rmseHigh, 2)}</td>
+        <td class="mono">${r.rankRandom}º → ${r.rankGroup}º</td>
+      </tr>`
+    )
+    .join("");
+
+  const model = $("modelSelect").value;
+  const ageRows = E01.getAgeBreakdown(model, currentSplit);
+  $("ageSummary").textContent =
+    `Modelo: ${model} · Divisão: ${currentSplit === "group" ? "agrupada por mistura" : "aleatória"}`;
+  $("ageBody").innerHTML = ageRows
+    .map(
+      (r) => `<tr>
+        <td>${r.label}</td>
+        <td class="mono">${r.count}</td>
+        <td class="mono">${fmt(r.rmse, 2)}</td>
+        <td class="mono">${fmt(r.mae, 2)}</td>
+        <td class="mono">${r.meanBias >= 0 ? "+" : ""}${fmt(r.meanBias, 2)}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+function update() {
+  try {
+    showError("");
+    drawMixCurve();
+    drawCompare();
+    renderTables();
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function initMixSelect() {
+  const trajs = E01.getMixTrajectories();
+  $("mixSelect").innerHTML = trajs
+    .map((t) => `<option value="${t.mixId}">${t.label}</option>`)
+    .join("");
+  // Prefer a high-strength trajectory as default visual example
+  if (trajs.length > 0) $("mixSelect").value = String(trajs[trajs.length - 1].mixId);
+}
+
+function setSplit(split) {
+  currentSplit = split;
+  $("splitGroup").classList.toggle("btn-primary", split === "group");
+  $("splitRandom").classList.toggle("btn-primary", split === "random");
+  update();
+}
+
+function setChart(chart) {
+  currentChart = chart;
+  $("chartBars").classList.toggle("btn-primary", chart === "bars");
+  $("chartScatter").classList.toggle("btn-primary", chart === "scatter");
+  update();
+}
+
+function tickAnim() {
+  if (!animRunning) return;
+  animMaxAge = animMaxAge >= 365 ? 3 : Math.min(365, animMaxAge * 1.07 + 1);
+  drawMixCurve();
+  if (animMaxAge >= 365) {
+    animRunning = false;
+    $("playBtn").textContent = "Animar cura (1 → 365 dias)";
+    return;
+  }
+  animFrame = requestAnimationFrame(tickAnim);
+}
+
+$("playBtn").addEventListener("click", () => {
+  if (animRunning) {
+    animRunning = false;
+    cancelAnimationFrame(animFrame);
+    $("playBtn").textContent = "Animar cura (1 → 365 dias)";
+  } else {
+    animRunning = true;
+    animMaxAge = 3;
+    $("playBtn").textContent = "Pausar animação";
+    animFrame = requestAnimationFrame(tickAnim);
+  }
+});
+
+$("splitGroup").addEventListener("click", () => setSplit("group"));
+$("splitRandom").addEventListener("click", () => setSplit("random"));
+$("chartBars").addEventListener("click", () => setChart("bars"));
+$("chartScatter").addEventListener("click", () => setChart("scatter"));
+
+for (const id of ["mixSelect", "modelSelect", "ageSelect", "strSelect"]) {
+  $(id).addEventListener("input", () => {
+    animMaxAge = 365;
+    update();
+  });
+}
+
+window.addEventListener("resize", update);
+initMixSelect();
+update();
+if (window.EngSim) window.EngSim.mount('e01');
+</script>
+</html>
