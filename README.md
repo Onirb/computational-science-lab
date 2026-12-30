@@ -100,6 +100,14 @@ Compare Ridge e k-NN em um catálogo sintético. Troque a divisão aleatória po
 
 **[Executar D10 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d10.html)** · [Código](experiments/d/d10.js) · [Testes](tests/d10.test.mjs)
 
+### E01 · Resistência à compressão do concreto
+
+Compare a divisão aleatória com a validação por mistura. Veja como o erro muda quando o modelo precisa prever a resistência de uma composição que nunca viu.
+
+Dados de I-Cheng Yeh, [UCI #165](https://archive.ics.uci.edu/dataset/165/concrete+compressive+strength), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Para reproduzir as previsões com Python e NumPy, extraia a planilha oficial e execute `python concrete.py Concrete_Data.xls experiments/e/e01-data.js` na raiz. O script sorteia cinco grupos de misturas em cada repetição. A página usa os resultados já calculados.
+
+**[Executar E01 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e01.html)** · [Código](experiments/e/e01.js) · [Testes](tests/e01.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
