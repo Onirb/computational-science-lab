@@ -108,6 +108,12 @@ Dados de I-Cheng Yeh, [UCI #165](https://archive.ics.uci.edu/dataset/165/concret
 
 **[Executar E01 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e01.html)** · [Código](experiments/e/e01.js) · [Testes](tests/e01.test.mjs)
 
+### E02 · Cargas distribuídas e esforços internos
+
+Explore como a distribuição de carga altera as reações, o esforço cortante e o momento fletor. Percorra a viga e compare cinco casos, incluindo uma escada.
+
+**[Executar E02 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e02.html)** · [Código](experiments/e/e02.js) · [Testes](tests/e02.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
