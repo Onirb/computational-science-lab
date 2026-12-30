@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D08 · Processos gaussianos em velocidade radial · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#D08">Catálogo</a>
+    <a href="d10.html">D10 →</a>
+    <a href="d01.html">D01</a>
+    <a href="d02.html">D02</a>
+    <a href="d03.html">D03</a>
+    <a href="d07.html">D07 · MCMC</a>
+    <a href="d08.html" class="active">D08 · GP</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Quando um processo gaussiano confunde um sinal com ruído?</h1>
+<p>Explore o ajuste de um processo gaussiano quase-periódico (QP) a uma série sintética inspirada em <code>HD 41248</code> (duas temporadas, barras de erro heterogêneas). Oculte um bloco temporal antes de revelar as medidas, compare contra ruído branco e injete um planeta conhecido para testar quando o GP recupera ou absorve o sinal.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Um processo gaussiano flexível demais pode absorver um sinal planetário real dentro da própria covariância de ruído correlacionado.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Série sintética de velocidade radial inspirada em HD 41248 (126 pontos) avaliando blocos temporais reservados via log-verossimilhança marginal.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Ajuste a escala η₂, oculte um bloco temporal e alterne o sinal injetado para testar quando o GP distingue planeta de ruído estelar.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Controles do processo gaussiano">
+  <h2>Hiperparâmetros, bloco temporal e injeção de sinal</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Kernel de covariância</span>
+      <select id="kernelSelect">
+        <option value="qp">Quase-periódico (QP)</option>
+        <option value="se">Exponencial quadrático (SE)</option>
+        <option value="white">Ruído branco (baseline)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Amplitude η₁: <output id="eta1Out"></output></span>
+      <input type="range" id="eta1Input" min="0.2" max="8" step="0.1" value="3.2">
+    </label>
+    <label class="field">
+      <span>Rotação η₃: <output id="eta3Out"></output></span>
+      <input type="range" id="eta3Input" min="8" max="60" step="0.5" value="25.0">
+    </label>
+    <label class="field">
+      <span>Jitter s: <output id="jitterOut"></output></span>
+      <input type="range" id="jitterInput" min="0" max="4" step="0.1" value="0.8">
+    </label>
+    <label class="field">
+      <span>Início do bloco: <output id="blockStartOut"></output></span>
+      <input type="range" id="blockStartInput" min="20" max="280" step="5" value="240">
+    </label>
+    <label class="field">
+      <span>Largura do bloco: <output id="blockWidthOut"></output></span>
+      <input type="range" id="blockWidthInput" min="15" max="65" step="5" value="35">
+    </label>
+    <label class="field">
+      <span>Planeta injetado K: <output id="planetKOut"></output></span>
+      <input type="range" id="planetKInput" min="0" max="6" step="0.2" value="0">
+    </label>
+    <label class="field">
+      <span>Período injetado P: <output id="planetPOut"></output></span>
+      <input type="range" id="planetPInput" min="5" max="45" step="1" value="14">
+    </label>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="activity">Atividade HD 41248 (η₂ = 42,6 d)</button>
+    <button type="button" data-preset="overfit">Overfitting (η₂ = 3 d)</button>
+    <button type="button" data-preset="planet_14">Planeta injetado (P = 14 d)</button>
+    <button type="button" data-preset="planet_rot">Planeta perto da rotação (P = 25 d)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Série de velocidade radial e ajuste GP">
+    <div class="row">
+      <h2>Velocidade radial sintética e previsão GP</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Média GP ±2σ</span>
+        <span class="gold">┄ Sinal injetado</span>
+        <span class="coral">▓ Bloco oculto</span>
+      </div>
+    </div>
+    <canvas id="rvCanvas" role="img" aria-label="Série temporal de velocidade radial com barras de erro, média e faixa de incerteza do processo gaussiano e janela temporal reservada."></canvas>
+    <small id="rvCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Log-verossimilhança marginal e resíduos">
+    <div class="row">
+      <h2 id="secondaryTitle">LML = Ajuste + Complexidade vs. η₂</h2>
+      <select id="secondaryMode" aria-label="Gráfico secundário" style="font-size:13px;padding:6px 10px">
+        <option value="lml">Navalha de Occam (LML vs. η₂)</option>
+        <option value="residuals">Resíduos e absorção do sinal</option>
+      </select>
+    </div>
+    <canvas id="lmlCanvas" role="img" aria-label="Decomposição da log-verossimilhança marginal por escala de correlação η₂ ou gráfico de resíduos."></canvas>
+    <small id="lmlCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar escala η₂</button>
+  <button type="button" id="toggleReveal">Ocultar medidas no bloco</button>
+  <input type="range" id="eta2Range" min="1.5" max="140" step="0.1" value="42.6" aria-label="Escala de decaimento η₂ em dias">
+  <output id="eta2Out" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Log-verossimilhança marginal</span><b id="statLml" class="gold"></b></div>
+  <div><span>RMSE bloco oculto (GP vs. branco)</span><b id="statHoldout" class="mint"></b></div>
+  <div><span>Amplitude K̂ recuperada (GLS)</span><b id="statRecovery" class="coral"></b></div>
+  <div><span>Cobertura 95% no bloco</span><b id="statCoverage"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Resumo quantitativo do bloco e recuperação">
+  <h2>Comparação quantitativa: bloco reservado e sinal injetado</h2>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Métrica</th>
+          <th>GP selecionado</th>
+          <th>Baseline ruído branco</th>
+          <th>Interpretação</th>
+        </tr>
+      </thead>
+      <tbody id="summaryBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Verificação do modelo de 2022</summary>
+  <p>Ao auditar o código em R escrito para <code>HD 41248</code> em 2022, três desvios concretos foram isolados:</p>
+  <ul>
+    <li><strong><code>η₁</code> linear:</strong> <code>k_func_rv</code> usou <code>eta_1 * exp(...)</code> em vez de <code>eta_1² * exp(...)</code>, fazendo o parâmetro estimar variância (~24 (m/s)²) no lugar da amplitude (~4,9 m/s).</li>
+    <li><strong>Jitter <code>s</code> desconectado:</strong> o parâmetro <code>s</code> era passado à função, mas nunca somado à diagonal (<code>+ s² δ_pq</code>). Na série atual, o código histórico devolve LML idêntico para <code>s = 0,5</code> e <code>s = 5,0 m/s</code> (<span id="auditBugDelta" class="mono"></span>), enquanto o modelo corrigido varia (<span id="auditOkDelta" class="mono"></span>).</li>
+    <li><strong>MCMC sem rejeições:</strong> o loop omitiu o ramo <code>else</code>, gravando apenas 3.536 de 10.000 passos e quebrando o balanço detalhado, além de calcular <code>exp(P_prop)/exp(P_start)</code> sujeito a <em>underflow</em>.</li>
+  </ul>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p><strong>Dados exibidos:</strong> simulação sintética determinística (semente <code>41248</code>, 64 pontos em duas temporadas cobrindo 0–325 dias). O caso de <code>HD 41248</code> ilustra a controvérsia entre sinais planetários (Jenkins et al., 2013) e atividade estelar modelada com GP quase-periódico (Haywood et al., 2014; Rajpaul et al., 2015; Faria et al., 2020).</p>
+  <p><strong>Equações e limites:</strong> implementa as equações (2.21), (2.23), (2.24) e (2.30) de Rasmussen &amp; Williams (2006) via decomposição de Cholesky exata, com <code>η₄ = 0,7</code> fixo e média priori nula. O teste de recuperação usa mínimos quadrados generalizados (GLS) com período fixo conhecido, o que favorece a recuperação frente a uma busca cega de período. Uma periodicidade isolada em velocidade radial não confirma um planeta sem indicadores simultâneos de atividade estelar.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="d08.js"></script>
+<script>
+(function () {
+  'use strict';
+  const { fmt, showError, sizeCanvas } = window.LabUI;
+  const M = window.D08Model;
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    kernelType: 'qp',
+    eta1: 3.2,
+    eta2: 42.6,
+    eta3: 25.0,
+    eta4: 0.7,
+    jitter: 0.8,
+    blockStart: 240,
+    blockWidth: 35,
+    hideBlock: true,
+    planetK: 0,
+    planetP: 14,
+    secondaryMode: 'lml',
+    animating: false,
+    animTimer: null,
+  };
+
+  function getSeries() {
+    return M.generateSyntheticRVSeries({
+      n: 64,
+      seed: 41248,
+      injectedPlanet: state.planetK > 0 ? { K: state.planetK, P: state.planetP, phi: 0.4 } : null,
+    });
+  }
+
+  function currentParams() {
+    return {
+      kernelType: state.kernelType,
+      eta1: state.eta1,
+      eta2: state.eta2,
+      eta3: state.eta3,
+      eta4: state.eta4,
+      jitter: state.jitter,
+    };
+  }
+
+  function drawRV(canvas, series, holdout, gpFit, params) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 58, r: 18, t: 22, b: 46 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    const tMin = 0;
+    const tMax = 330;
+    const yVals = [];
+    for (const pt of series.points) {
+      yVals.push(pt.rv - pt.sdrv, pt.rv + pt.sdrv);
+    }
+    for (let i = 0; i < gpFit.mean.length; i++) {
+      yVals.push(gpFit.mean[i] - 2 * gpFit.obsSd[i], gpFit.mean[i] + 2 * gpFit.obsSd[i]);
+    }
+    const yLo = Math.min(-8, Math.floor(Math.min(...yVals) - 1));
+    const yHi = Math.max(8, Math.ceil(Math.max(...yVals) + 1));
+
+    const sx = (t) => pad.l + ((t - tMin) / (tMax - tMin)) * pw;
+    const sy = (y) => pad.t + ((yHi - y) / (yHi - yLo)) * ph;
+
+    // Grade
+    ctx.strokeStyle = '#1f3246';
+    ctx.lineWidth = 1;
+    for (let t = 0; t <= 300; t += 50) {
+      const x = sx(t);
+      ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+    }
+    const yStep = yHi - yLo > 20 ? 5 : 2;
+    for (let y = Math.ceil(yLo / yStep) * yStep; y <= yHi; y += yStep) {
+      const py = sy(y);
+      ctx.beginPath(); ctx.moveTo(pad.l, py); ctx.lineTo(pad.l + pw, py); ctx.stroke();
+    }
+
+    // Bloco oculto
+    const bx1 = sx(holdout.blockStart);
+    const bx2 = sx(holdout.blockEnd);
+    ctx.fillStyle = 'rgba(255, 158, 125, 0.14)';
+    ctx.fillRect(bx1, pad.t, bx2 - bx1, ph);
+    ctx.strokeStyle = 'rgba(255, 158, 125, 0.6)';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(bx1, pad.t); ctx.lineTo(bx1, pad.t + ph);
+    ctx.moveTo(bx2, pad.t); ctx.lineTo(bx2, pad.t + ph);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Linha zero
+    if (yLo < 0 && yHi > 0) {
+      ctx.strokeStyle = '#3c546c';
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(pad.l + pw, sy(0)); ctx.stroke();
+    }
+
+    // Faixa ±2σ do GP
+    const testTimes = gpFit.testTimes;
+    ctx.fillStyle = 'rgba(128, 226, 211, 0.20)';
+    ctx.beginPath();
+    for (let i = 0; i < testTimes.length; i++) {
+      const x = sx(testTimes[i]);
+      const y = sy(gpFit.mean[i] + 2 * gpFit.obsSd[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let i = testTimes.length - 1; i >= 0; i--) {
+      ctx.lineTo(sx(testTimes[i]), sy(gpFit.mean[i] - 2 * gpFit.obsSd[i]));
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Sinal planetário injetado (se ativo)
+    if (state.planetK > 0) {
+      ctx.strokeStyle = '#ffd18c';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = 0; i < testTimes.length; i++) {
+        const py = state.planetK * Math.sin((2 * Math.PI * testTimes[i]) / state.planetP + 0.4);
+        if (i === 0) ctx.moveTo(sx(testTimes[i]), sy(py));
+        else ctx.lineTo(sx(testTimes[i]), sy(py));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Média GP
+    ctx.strokeStyle = '#80e2d3';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < testTimes.length; i++) {
+      const x = sx(testTimes[i]);
+      const y = sy(gpFit.mean[i]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Pontos de treino
+    for (const pt of holdout.trainPoints) {
+      const x = sx(pt.time);
+      ctx.strokeStyle = 'rgba(246, 244, 236, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, sy(pt.rv - pt.sdrv));
+      ctx.lineTo(x, sy(pt.rv + pt.sdrv));
+      ctx.stroke();
+      ctx.fillStyle = '#f6f4ec';
+      ctx.beginPath();
+      ctx.arc(x, sy(pt.rv), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pontos do bloco (se revelados)
+    if (!state.hideBlock) {
+      for (const pt of holdout.holdoutPoints) {
+        const x = sx(pt.time);
+        ctx.strokeStyle = 'rgba(255, 158, 125, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, sy(pt.rv - pt.sdrv));
+        ctx.lineTo(x, sy(pt.rv + pt.sdrv));
+        ctx.stroke();
+        ctx.fillStyle = '#ff9e7d';
+        ctx.beginPath();
+        ctx.arc(x, sy(pt.rv), 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Eixos e rótulos
+    ctx.fillStyle = '#b4c9db';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (let t = 0; t <= 300; t += 50) {
+      ctx.fillText(`${t}`, sx(t), pad.t + ph + 18);
+    }
+    ctx.fillText('Tempo (dias)', pad.l + pw / 2, h - 8);
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let y = Math.ceil(yLo / yStep) * yStep; y <= yHi; y += yStep) {
+      ctx.fillText(`${y}`, pad.l - 8, sy(y));
+    }
+    ctx.save();
+    ctx.translate(15, pad.t + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('RV (m/s)', 0, 0);
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = '#ff9e7d';
+    ctx.fillText(
+      state.hideBlock ? `Bloco oculto (${holdout.holdoutCount} obs.)` : `Bloco revelado (${holdout.holdoutCount} obs.)`,
+      Math.min(bx1 + 4, pad.l + pw - 140),
+      pad.t + 4
+    );
+
+    void params;
+  }
+
+  function drawLmlOrResiduals(canvas, sweep, fullFit, series, recovery) {
+    const { ctx, w, h } = sizeCanvas(canvas);
+    const pad = { l: 62, r: 22, t: 36, b: 46 };
+    const pw = Math.max(40, w - pad.l - pad.r);
+    const ph = Math.max(40, h - pad.t - pad.b);
+
+    if (state.secondaryMode === 'lml') {
+      $('secondaryTitle').textContent = 'LML = Ajuste + Complexidade vs. η₂';
+      const xMin = Math.log10(sweep[0].eta2);
+      const xMax = Math.log10(sweep[sweep.length - 1].eta2);
+      const allY = sweep.flatMap((d) => [d.lml, d.dataFit]);
+      const yMin = Math.min(...allY) - 4;
+      const yMax = Math.max(...allY) + 4;
+      const sx = (e2) => pad.l + ((Math.log10(e2) - xMin) / (xMax - xMin)) * pw;
+      const sy = (y) => pad.t + ((yMax - y) / (yMax - yMin)) * ph;
+
+      ctx.strokeStyle = '#1f3246';
+      for (const tick of [2, 5, 10, 20, 42.6, 80, 150]) {
+        const x = sx(tick);
+        ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ph); ctx.stroke();
+      }
+
+      // Data fit
+      ctx.strokeStyle = '#80e2d3';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      sweep.forEach((d, i) => (i === 0 ? ctx.moveTo(sx(d.eta2), sy(d.dataFit)) : ctx.lineTo(sx(d.eta2), sy(d.dataFit))));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // LML total
+      ctx.strokeStyle = '#ffd18c';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      sweep.forEach((d, i) => (i === 0 ? ctx.moveTo(sx(d.eta2), sy(d.lml)) : ctx.lineTo(sx(d.eta2), sy(d.lml))));
+      ctx.stroke();
+
+      // Marcador η₂ atual
+      const cx = sx(Math.max(sweep[0].eta2, Math.min(sweep[sweep.length - 1].eta2, state.eta2)));
+      ctx.strokeStyle = '#ff9e7d';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx, pad.t); ctx.lineTo(cx, pad.t + ph); ctx.stroke();
+
+      ctx.fillStyle = '#b4c9db';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const tick of [2, 5, 10, 20, 42.6, 80, 150]) {
+        ctx.fillText(tick === 42.6 ? '42,6' : `${tick}`, sx(tick), pad.t + ph + 18);
+      }
+      ctx.fillText('Escala de decaimento η₂ (dias, log)', pad.l + pw / 2, h - 8);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let k = 0; k <= 4; k++) {
+        const yv = yMin + ((yMax - yMin) * k) / 4;
+        ctx.fillText(fmt(yv, 0), pad.l - 8, sy(yv));
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffd18c';
+      ctx.fillText('━ LML total', pad.l + 4, 8);
+      ctx.fillStyle = '#80e2d3';
+      ctx.fillText('┄ Ajuste (−½ yᵀK⁻¹y)', pad.l + 94, 8);
+      $('lmlCaption').textContent = `A penalidade −½ ln|K| evita que η₂ → 0 maximize o ajuste decorando ruído (Navalha de Occam automática).`;
+    } else {
+      $('secondaryTitle').textContent = 'Resíduos de treino (RV − μ_GP)';
+      const tMin = 0;
+      const tMax = 330;
+      const maxR = Math.max(4, ...fullFit.trainResiduals.map((r) => Math.abs(r) + 1.5));
+      const sx = (t) => pad.l + ((t - tMin) / (tMax - tMin)) * pw;
+      const sy = (y) => pad.t + ((maxR - y) / (2 * maxR)) * ph;
+
+      ctx.strokeStyle = '#3c546c';
+      ctx.beginPath(); ctx.moveTo(pad.l, sy(0)); ctx.lineTo(pad.l + pw, sy(0)); ctx.stroke();
+
+      series.points.forEach((pt, i) => {
+        const r = fullFit.trainResiduals[i];
+        const x = sx(pt.time);
+        ctx.strokeStyle = 'rgba(180,201,219,0.5)';
+        ctx.beginPath(); ctx.moveTo(x, sy(r - pt.sdrv)); ctx.lineTo(x, sy(r + pt.sdrv)); ctx.stroke();
+        ctx.fillStyle = Math.abs(r) > 2 * pt.sdrv ? '#ff9e7d' : '#80e2d3';
+        ctx.beginPath(); ctx.arc(x, sy(r), 3.2, 0, Math.PI * 2); ctx.fill();
+      });
+
+      ctx.fillStyle = '#b4c9db';
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (let t = 0; t <= 300; t += 50) ctx.fillText(`${t}`, sx(t), pad.t + ph + 18);
+      ctx.fillText('Tempo (dias)', pad.l + pw / 2, h - 8);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      [-maxR, 0, maxR].forEach((yv) => ctx.fillText(fmt(yv, 1), pad.l - 8, sy(yv)));
+
+      $('lmlCaption').textContent = state.planetK > 0
+        ? `Sinal residual após GP: ${fmt(recovery.residualK, 2)} m/s (${fmt(recovery.absorbedFraction * 100, 0)}% absorvido pelo GP).`
+        : `RMS no treino: ${fmt(fullFit.trainRms, 2)} m/s · χ² reduzido: ${fmt(fullFit.chi2Red, 2)}.`;
+    }
+  }
+
+  function render() {
+    try {
+      const p = currentParams();
+      M.validateGPParams(p);
+      showError($('errorBox'), '');
+
+      const series = getSeries();
+      const blockEnd = Math.min(325, state.blockStart + state.blockWidth);
+      const holdout = M.evaluateBlockHoldout(series.points, state.blockStart, blockEnd, p);
+      const testTimes = Array.from({ length: 166 }, (_, i) => i * 2);
+      const gpFit = M.fitAndPredictGP(holdout.trainPoints, testTimes, p);
+      gpFit.testTimes = testTimes;
+
+      const fullFit = M.fitAndPredictGP(series.points, [], p);
+      const recovery = M.testSignalRecovery(
+        series.points,
+        { K: state.planetK, P: state.planetP },
+        p
+      );
+      const sweep = M.sweepLengthscale(series.points, p);
+      const audit = M.auditNotebook2022Kernel(series.points, p);
+
+      $('eta2Out').textContent = `η₂ = ${fmt(state.eta2, 1)} d`;
+      $('eta1Out').textContent = `${fmt(state.eta1, 1)} m/s`;
+      $('eta3Out').textContent = `${fmt(state.eta3, 1)} d`;
+      $('jitterOut').textContent = `${fmt(state.jitter, 1)} m/s`;
+      $('blockStartOut').textContent = `${fmt(state.blockStart, 0)} d`;
+      $('blockWidthOut').textContent = `${fmt(state.blockWidth, 0)} d`;
+      $('planetKOut').textContent = `${fmt(state.planetK, 1)} m/s`;
+      $('planetPOut').textContent = `${fmt(state.planetP, 0)} d`;
+      $('toggleReveal').textContent = state.hideBlock ? 'Revelar medidas no bloco' : 'Ocultar medidas no bloco';
+
+      $('statLml').textContent = fmt(fullFit.lml, 2);
+      $('statHoldout').textContent = `${fmt(holdout.gpRmse, 2)} vs ${fmt(holdout.whiteRmse, 2)} m/s`;
+      $('statRecovery').textContent = state.planetK > 0
+        ? `${fmt(recovery.recoveredK, 2)} / ${fmt(state.planetK, 1)} m/s`
+        : 'Sem planeta';
+      $('statCoverage').textContent = `${fmt(holdout.coverage95 * 100, 0)}%`;
+
+      $('auditBugDelta').textContent = `ΔLML = ${fmt(audit.bugDeltaLml, 6)}`;
+      $('auditOkDelta').textContent = `ΔLML = ${fmt(audit.correctDeltaLml, 2)}`;
+
+      drawRV($('rvCanvas'), series, holdout, gpFit, p);
+      drawLmlOrResiduals($('lmlCanvas'), sweep, fullFit, series, recovery);
+
+      $('rvCaption').textContent = `Treino: ${holdout.trainCount} obs. · Bloco [${fmt(holdout.blockStart, 0)}, ${fmt(holdout.blockEnd, 0)}] d (${holdout.holdoutCount} obs.). Ajuste: ${fmt(fullFit.dataFit, 1)} · Complexidade: ${fmt(fullFit.complexity, 1)}.`;
+
+      $('summaryBody').innerHTML = `
+        <tr><td>RMSE no bloco reservado</td><td class="mono">${fmt(holdout.gpRmse, 3)} m/s</td><td class="mono">${fmt(holdout.whiteRmse, 3)} m/s</td><td>${holdout.gpRmse < holdout.whiteRmse ? 'GP supera ruído branco na previsão fora da amostra.' : 'Sem ganho preditivo sobre ruído independente neste regime.'}</td></tr>
+        <tr><td>NLL média no bloco (menor é melhor)</td><td class="mono">${fmt(holdout.gpNll, 3)}</td><td class="mono">${fmt(holdout.whiteNll, 3)}</td><td>${holdout.gpNll < holdout.whiteNll ? 'Incerteza do GP melhor calibrada.' : 'Baseline branco mais conservador.'}</td></tr>
+        <tr><td>RMS / χ² reduzido no treino</td><td class="mono">${fmt(fullFit.trainRms, 2)} m/s / ${fmt(fullFit.chi2Red, 2)}</td><td class="mono">—</td><td>Valores muito abaixo de 1 indicam sobreajuste (η₂ curto).</td></tr>
+        <tr><td>Sinal injetado (ΔLML GLS)</td><td class="mono">${state.planetK > 0 ? `+${fmt(recovery.deltaLml, 2)}` : '—'}</td><td class="mono">—</td><td>${state.planetK > 0 ? `GLS recupera ${fmt(recovery.recoveredK, 2)} m/s; GP puro absorve ${fmt(recovery.absorbedFraction * 100, 0)}%.` : 'Ative um planeta injetado para testar a separação atividade × planeta.'}</td></tr>
+      `;
+    } catch (err) {
+      showError($('errorBox'), err.message);
+    }
+  }
+
+  function syncInputs() {
+    $('kernelSelect').value = state.kernelType;
+    $('eta1Input').value = state.eta1;
+    $('eta2Range').value = state.eta2;
+    $('eta3Input').value = state.eta3;
+    $('jitterInput').value = state.jitter;
+    $('blockStartInput').value = state.blockStart;
+    $('blockWidthInput').value = state.blockWidth;
+    $('planetKInput').value = state.planetK;
+    $('planetPInput').value = state.planetP;
+    $('secondaryMode').value = state.secondaryMode;
+  }
+
+  function stopAnim() {
+    state.animating = false;
+    $('play').textContent = 'Animar escala η₂';
+    if (state.animTimer) { clearInterval(state.animTimer); state.animTimer = null; }
+  }
+
+  $('play').onclick = () => {
+    if (state.animating) { stopAnim(); return; }
+    state.animating = true;
+    $('play').textContent = 'Pausar animação';
+    const vals = [2, 3.5, 6, 10, 16, 25, 35, 42.6, 60, 85, 115, 140];
+    let idx = 0;
+    state.animTimer = setInterval(() => {
+      state.eta2 = vals[idx];
+      idx = (idx + 1) % vals.length;
+      syncInputs();
+      render();
+    }, 650);
+  };
+
+  $('toggleReveal').onclick = () => { state.hideBlock = !state.hideBlock; render(); };
+  $('resetBtn').onclick = () => {
+    stopAnim();
+    Object.assign(state, { kernelType: 'qp', eta1: 3.2, eta2: 42.6, eta3: 25.0, jitter: 0.8, blockStart: 240, blockWidth: 35, hideBlock: true, planetK: 0, planetP: 14, secondaryMode: 'lml' });
+    syncInputs();
+    render();
+  };
+
+  const bind = (id, key, parse = Number) => {
+    $(id).oninput = () => { stopAnim(); state[key] = parse($(id).value); render(); };
+  };
+  bind('kernelSelect', 'kernelType', String);
+  bind('eta1Input', 'eta1');
+  bind('eta2Range', 'eta2');
+  bind('eta3Input', 'eta3');
+  bind('jitterInput', 'jitter');
+  bind('blockStartInput', 'blockStart');
+  bind('blockWidthInput', 'blockWidth');
+  bind('planetKInput', 'planetK');
+  bind('planetPInput', 'planetP');
+  bind('secondaryMode', 'secondaryMode', String);
+
+  document.querySelectorAll('[data-preset]').forEach((btn) => {
+    btn.onclick = () => {
+      stopAnim();
+      const k = btn.dataset.preset;
+      if (k === 'activity') Object.assign(state, { kernelType: 'qp', eta1: 3.2, eta2: 42.6, eta3: 25.0, jitter: 0.8, planetK: 0, secondaryMode: 'lml' });
+      if (k === 'overfit') Object.assign(state, { kernelType: 'qp', eta1: 3.2, eta2: 3.0, eta3: 25.0, jitter: 0.2, secondaryMode: 'residuals' });
+      if (k === 'planet_14') Object.assign(state, { kernelType: 'qp', eta1: 3.2, eta2: 42.6, eta3: 25.0, jitter: 0.8, planetK: 4.0, planetP: 14, secondaryMode: 'residuals' });
+      if (k === 'planet_rot') Object.assign(state, { kernelType: 'qp', eta1: 3.2, eta2: 42.6, eta3: 25.0, jitter: 0.8, planetK: 4.0, planetP: 25, secondaryMode: 'residuals' });
+      syncInputs();
+      render();
+    };
+  });
+
+  window.addEventListener('resize', render);
+  syncInputs();
+  render();
+})();
+</script>
+</html>

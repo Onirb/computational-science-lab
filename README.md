@@ -88,6 +88,18 @@ Combine até três espectros sintéticos. Compare a estimativa por grade numéri
 
 **[Executar D07 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d07.html)** · [Código](experiments/d/d07.js) · [Testes](tests/d07.test.mjs)
 
+### D08 · Processos gaussianos em velocidade radial
+
+Reserve um intervalo da série de velocidade radial e compare as previsões do processo gaussiano com o modelo de ruído branco. Injete um sinal planetário e veja quanto dele o modelo absorve.
+
+**[Executar D08 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d08.html)** · [Código](experiments/d/d08.js) · [Testes](tests/d08.test.mjs)
+
+### D10 · Redshift fotométrico
+
+Compare Ridge e k-NN em um catálogo sintético. Troque a divisão aleatória por um teste com objetos mais fracos e observe o efeito do vazamento da variável alvo.
+
+**[Executar D10 no navegador](https://onirb.github.io/computational-science-lab/experiments/d/d10.html)** · [Código](experiments/d/d10.js) · [Testes](tests/d10.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
