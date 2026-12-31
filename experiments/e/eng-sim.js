@@ -14,6 +14,11 @@
   };
 
   const SIM_META = {
+    e04: {
+      title: 'Chuva e escoamento urbano',
+      subtitle: 'Impermeabilização e balanço hídrico',
+      caption: 'A barra à direita indica a fração escoada da chuva.',
+    },
     e01: {
       title: 'Simulação · Cura do concreto e vazamento entre misturas',
       subtitle: 'Corpos de prova da mesma mistura curando de 3 a 365 dias entre treino e teste',
@@ -22,6 +27,14 @@
   };
 
   function readParams(code, doc) {
+    if (code === 'e04') {
+      const values = doc?.getElementById('simCanvas')?.dataset || {};
+      return {
+        imp: Number(values.imp || 0), rain: Number(values.rain || 0),
+        dur: Number(values.dur || 0), runoffCoeff: Number(values.runoff || 0),
+        infiltration: Number(values.infiltration || 0),
+      };
+    }
     return { random: !!doc?.getElementById('splitRandom')?.classList.contains('btn-primary') };
   }
 
@@ -96,7 +109,71 @@
     return `Idade simulada: ${day} d · modo: ${isLeak ? 'aleatório (réplicas cruzam a fronteira)' : 'validação por grupos (misturas separadas)'}`;
   }
 
-  const DRAWERS = { e01: drawE01 };
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function drawE04(ctx, w, h, t, p) {
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, w, h);
+    const groundY = h * 0.62;
+    const impFrac = clamp(p.imp / 100, 0, 1);
+    const canalX = w * 0.78;
+    const impEnd = lerp(24, canalX - 20, impFrac);
+
+    // Impervious asphalt vs permeable soil cross-section
+    ctx.fillStyle = 'rgba(232,184,109,0.28)';
+    ctx.fillRect(24, groundY, Math.max(0, impEnd - 24), 16);
+    ctx.fillStyle = 'rgba(156,196,255,0.16)';
+    ctx.fillRect(impEnd, groundY, Math.max(0, canalX - 20 - impEnd), 54);
+    ctx.fillStyle = 'rgba(127,220,201,0.18)';
+    ctx.fillRect(canalX - 20, groundY + 10, w - canalX + 2, h - groundY - 26);
+
+    // Bar height represents the runoff fraction, not hydraulic depth.
+    const level = clamp(p.runoffCoeff, 0, 1);
+    const waterH = level * (h - groundY - 22);
+    ctx.fillStyle = 'rgba(232,184,109,0.52)';
+    ctx.fillRect(canalX - 18, h - 18 - waterH, w - canalX - 2, waterH);
+
+    // Falling raindrops
+    const nDrops = Math.round(18 + p.rain * 0.25);
+    for (let i = 0; i < nDrops; i++) {
+      const x = 32 + ((i * 61) % 1000) / 1000 * (canalX - 60);
+      const y = ((t * (110 + p.rain * 0.6) + i * 37) % (groundY - 10)) + 10;
+      ctx.strokeStyle = 'rgba(156,196,255,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 2, y + 10);
+      ctx.stroke();
+    }
+
+    // Surface runoff pulses on impervious fraction vs infiltration on soil
+    for (let i = 0; i < 12; i++) {
+      const ph = (t * (0.45 + impFrac * 0.7) + i * 0.21) % 1;
+      if (level > 0) {
+        const rx = lerp(30, canalX - 16, ph);
+        ctx.fillStyle = C.amber;
+        ctx.beginPath();
+        ctx.arc(rx, groundY - 4, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (impFrac < 0.95 && p.infiltration > 0) {
+        const ix = lerp(impEnd + 10, canalX - 30, (i / 12));
+        const iy = groundY + 4 + ((t * 28 + i * 11) % 44);
+        ctx.fillStyle = C.blue;
+        ctx.beginPath();
+        ctx.arc(ix, iy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    tag(ctx, 16, 22, p.rain + ' mm / ' + p.dur + ' min', C.blue, 'left');
+    tag(ctx, w - 16, 22, 'Q/P = ' + (100 * level).toFixed(1) + '%', C.amber, 'right');
+    tag(ctx, 24, groundY - 14, 'Impermeável: ' + p.imp + '%', C.amber, 'left');
+    tag(ctx, 24, h - 8, 'Permeável: ' + (100 - p.imp) + '%', C.blue, 'left');
+    return 'Impermeabilização ' + p.imp + '% · Escoamento ' + (100 * level).toFixed(1).replace('.', ',') + '% da chuva';
+  }
+
+  const DRAWERS = { e01: drawE01, e04: drawE04 };
 
   function drawFrame(code, ctx, w, h, t, params) {
     const fn = DRAWERS[code];
@@ -140,6 +217,7 @@
     }
     if (btnPlay) btnPlay.addEventListener('click', () => { state.playing = !state.playing; syncBtn(); if (state.playing) ensureLoop(); else renderOnce(); });
     for (const id of ['splitGroup', 'splitRandom']) document.getElementById(id)?.addEventListener('click', renderOnce);
+    if (code === 'e04') canvas.addEventListener('runoffchange', renderOnce);
     if (btnReset) btnReset.addEventListener('click', () => { state.simT = 0; renderOnce(); });
     if (speedSel) speedSel.addEventListener('change', () => { const v = parseFloat(speedSel.value); state.speed = Number.isFinite(v) && v > 0 ? v : 1; });
     document.addEventListener('input', () => { if (!state.playing) renderOnce(); });

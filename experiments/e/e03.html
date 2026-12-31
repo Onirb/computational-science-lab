@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E03 · Amortecimento e oscilação livre (1 GDL) · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E03">Catálogo</a>
+    <a href="e04.html">E04 →</a>
+    <a href="e02.html">← E02</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Como o amortecimento muda a oscilação?</h1>
+<p>Modele um pavimento idealizado com um grau de liberdade (massa <code>m</code>, mola <code>k</code> e amortecedor viscoso <code>c</code>) em resposta livre. Sincronize deslocamento <code>u(t)</code>, velocidade <code>v(t)</code> e balanço energético (<code>E_k + E_p + E_diss = E₀</code>), comparando a integração numérica RK4 com a solução analítica exata.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Pequenas mudanças na razão de amortecimento ζ mudam qualitativamente a resposta dinâmica: de oscilação persistente até retorno lento sem cruzar o equilíbrio.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Oscilador linear de 1 grau de liberdade confrontando solução analítica exata nos 4 regimes contra integração RK4.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Vá de ζ = 0 (conservação de energia) até ζ > 1 (superamortecido) e anime o deslocamento e a velocidade sincronizados.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros dinâmicos e modos de visualização">
+  <h2>Parâmetros do sistema, modo do gráfico e predefinições</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Amortecimento ζ: <output id="zetaOut" class="mono"></output></span>
+      <input type="range" id="zetaInput" min="0" max="2" step="0.01" value="0.05">
+    </label>
+    <label class="field">
+      <span>Massa m (kg): <output id="massOut" class="mono"></output></span>
+      <input type="range" id="massInput" min="200" max="4000" step="100" value="1000">
+    </label>
+    <label class="field">
+      <span>Rigidez k (N/m): <output id="stiffOut" class="mono"></output></span>
+      <input type="range" id="stiffInput" min="2000" max="40000" step="1000" value="16000">
+    </label>
+    <label class="field">
+      <span>Deslocamento u₀ (m): <output id="u0Out" class="mono"></output></span>
+      <input type="range" id="u0Input" min="-0.2" max="0.2" step="0.01" value="0.1">
+    </label>
+    <label class="field">
+      <span>Velocidade v₀ (m/s): <output id="v0Out" class="mono"></output></span>
+      <input type="range" id="v0Input" min="-1" max="1" step="0.05" value="0">
+    </label>
+    <div class="field">
+      <span>Visualização do gráfico</span>
+      <div class="row" style="justify-content:flex-start;margin-top:4px">
+        <button type="button" id="modeDisp" class="btn-primary">u(t)</button>
+        <button type="button" id="modeEnergy">E(t)</button>
+        <button type="button" id="modePhase">Fase (u, v)</button>
+      </div>
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="undamped">Sem amortecimento (ζ = 0)</button>
+    <button type="button" data-preset="building">Edifício típico (ζ = 0,05)</button>
+    <button type="button" data-preset="underdamped_strong">Subamortecido forte (ζ = 0,25)</button>
+    <button type="button" data-preset="critical">Crítico (ζ = 1,00)</button>
+    <button type="button" data-preset="overdamped">Superamortecido (ζ = 1,60)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Modelo animado de um grau de liberdade">
+    <div class="row">
+      <h2>Pavimento idealizado (1 GDL) e energia</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ E_k</span>
+        <span class="gold">■ E_p</span>
+        <span class="coral">■ E_diss</span>
+      </div>
+    </div>
+    <canvas id="frameCanvas" role="img" aria-label="Pórtico idealizado com massa superior, pilares flexíveis, amortecedor viscoso e barra de balanço de energia mecânica e dissipada."></canvas>
+    <small id="frameCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Curvas sincronizadas de resposta">
+    <div class="row">
+      <h2 id="responseTitle">Deslocamento u(t): analítico vs. RK4</h2>
+      <div class="legend" style="font-size:13px" id="responseLegend">
+        <span class="mint">━ Analítico</span>
+        <span class="gold">• RK4</span>
+        <span class="coral">┈ Envelope</span>
+      </div>
+    </div>
+    <canvas id="responseCanvas" role="img" aria-label="Gráfico sincronizado da resposta livre do oscilador: deslocamento no tempo, balanço de energias ou espaço de fase."></canvas>
+    <small id="responseCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar resposta livre</button>
+  <input type="range" id="timeRange" min="0" max="8" step="0.01" value="0" aria-label="Instante de tempo t em segundos">
+  <output id="timeOut" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Regime e razão ζ</span><b id="statRegime" class="gold"></b></div>
+  <div><span>Período natural / amortecido</span><b id="statPeriod" class="mint"></b></div>
+  <div><span>Energia mecânica em t</span><b id="statEnergy" class="mint"></b></div>
+  <div><span>Erro RK4 vs. analítico</span><b id="statAccuracy" class="coral"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Comparação entre regimes de amortecimento">
+  <div class="row">
+    <h2>Comparação dos regimes com o mesmo estado inicial (u₀, v₀)</h2>
+    <small id="baseStateInfo"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Regime</th>
+          <th>ζ</th>
+          <th>c (N·s/m)</th>
+          <th>T_d (s)</th>
+          <th>δ</th>
+          <th>t até 5% de E₀</th>
+          <th>Erro máx. RK4 (m)</th>
+          <th>Deriva ΔE/E₀</th>
+        </tr>
+      </thead>
+      <tbody id="regimeBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Equação de movimento, amortecimento crítico e balanço de energia</summary>
+  <p>A resposta livre de um sistema massa-mola-amortecedor satisfaz <code>m·ü + c·u̇ + k·u = 0</code>, com frequência natural <code>ω_n = √(k/m)</code> e amortecimento crítico <code>c_cr = 2√(km)</code>. A razão <code>ζ = c / c_cr</code> separa quatro comportamentos: não amortecido (<code>ζ = 0</code>), subamortecido oscilatório (<code>0 &lt; ζ &lt; 1</code>, período <code>T_d = 2π / (ω_n√(1 − ζ²))</code>), crítico (<code>ζ = 1</code>, retorno mais rápido sem oscilar) e superamortecido (<code>ζ &gt; 1</code>, decaimento exponencial mais lento).</p>
+  <p>Multiplicando a equação por <code>u̇</code>, obtém-se <code>d/dt (½ m u̇² + ½ k u²) = −c u̇²</code>: sem amortecimento a energia mecânica <code>E_k + E_p</code> é conservada; com <code>c &gt; 0</code>, a potência instantânea dissipada <code>c v²</code> converte energia mecânica em calor até o repouso.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Simulação analítica e numérica controlada (integrador Runge-Kutta de 4ª ordem com passo fixo <code>dt = 0,005 s</code> confrontado contra as soluções fechadas dos quatro regimes). Referência conceitual: <a href="https://ocw.mit.edu/courses/2-003sc-engineering-dynamics-fall-2011/resources/introduction-to-the-single-degree-of-freedom-sdof-system/index.html">MIT OpenCourseWare 2.003SC · Single Degree of Freedom Systems</a>.</p>
+  <p>O modelo assume regime linear elástico, um único grau de liberdade, amortecimento estritamente viscoso proporcional à velocidade e ausência de excitação externa (sismo ou vento). Trata-se de experimento didático que <strong>não substitui análise dinâmica estrutural nem validação para obras</strong>.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e03.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const frameCanvas = $("frameCanvas");
+const responseCanvas = $("responseCanvas");
+const { sizeCanvas, drawArrow } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const fmtSci = (v) => {
+  if (!Number.isFinite(v)) return "—";
+  if (v === 0) return "0";
+  if (Math.abs(v) >= 0.001) return fmt(v, 5);
+  return v.toExponential(2).replace(".", ",");
+};
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let currentSim = null;
+let currentMode = "disp";
+let currentTime = 0;
+let animFrame = 0;
+let animRunning = false;
+let lastPerf = 0;
+
+function readParams() {
+  return {
+    m: Number($("massInput").value),
+    k: Number($("stiffInput").value),
+    zeta: Number($("zetaInput").value),
+    u0: Number($("u0Input").value),
+    v0: Number($("v0Input").value),
+    duration: 8,
+    dt: 0.005,
+  };
+}
+
+function drawFrame(sim, state) {
+  const { ctx, w, h } = sizeCanvas(frameCanvas);
+  const { props, peakDisp } = sim;
+  const maxVisualDisp = Math.min(w * 0.22, 86);
+  const dispScale = peakDisp > 1e-6 ? maxVisualDisp / peakDisp : 1;
+  const dx = state.u * dispScale;
+
+  const centerX = w * 0.5;
+  const groundY = h - 70;
+  const slabH = 26;
+  const slabW = Math.min(w * 0.42, 180);
+  const colHalf = slabW * 0.42;
+  const slabY = Math.max(58, groundY - 118);
+
+  // Reference vertical line at equilibrium
+  ctx.strokeStyle = "rgba(156, 180, 201, 0.28)";
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(centerX, 26);
+  ctx.lineTo(centerX, groundY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Ground base
+  ctx.fillStyle = "#1c2d40";
+  ctx.fillRect(24, groundY, w - 48, 8);
+  ctx.strokeStyle = "#486076";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(24, groundY);
+  ctx.lineTo(w - 24, groundY);
+  ctx.stroke();
+  for (let gx = 32; gx < w - 28; gx += 14) {
+    ctx.beginPath();
+    ctx.moveTo(gx, groundY + 8);
+    ctx.lineTo(gx - 7, groundY + 15);
+    ctx.stroke();
+  }
+
+  // Bending columns (left and right)
+  ctx.strokeStyle = "#80e2d3";
+  ctx.lineWidth = 3.5;
+  for (const side of [-1, 1]) {
+    const x0 = centerX + side * colHalf;
+    const xTop = x0 + dx;
+    ctx.beginPath();
+    ctx.moveTo(x0, groundY);
+    ctx.bezierCurveTo(
+      x0, groundY - (groundY - slabY) * 0.45,
+      xTop, slabY + (groundY - slabY) * 0.45,
+      xTop, slabY + slabH
+    );
+    ctx.stroke();
+  }
+
+  // Viscous dashpot symbol in the center
+  const dTopY = slabY + slabH;
+  const dMidY = (groundY + dTopY) * 0.5;
+  const wallX = centerX - colHalf;
+  const slabCenterX = centerX + dx;
+  if (props.c > 0) {
+    ctx.strokeStyle = "#ff9d87";
+    ctx.lineWidth = 2;
+    const anchorX = wallX + 12;
+    const cylX = centerX - 10;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, dMidY);
+    ctx.lineTo(cylX, dMidY);
+    // cylinder
+    ctx.moveTo(cylX, dMidY - 9);
+    ctx.lineTo(cylX + 20, dMidY - 9);
+    ctx.moveTo(cylX, dMidY + 9);
+    ctx.lineTo(cylX + 20, dMidY + 9);
+    ctx.moveTo(cylX, dMidY - 9);
+    ctx.lineTo(cylX, dMidY + 9);
+    ctx.stroke();
+    // piston rod connected to displaced slab center
+    const pistonX = cylX + 10 + Math.max(-8, Math.min(8, dx * 0.16));
+    ctx.beginPath();
+    ctx.moveTo(pistonX, dMidY - 6);
+    ctx.lineTo(pistonX, dMidY + 6);
+    ctx.moveTo(pistonX, dMidY);
+    ctx.lineTo(slabCenterX, dMidY);
+    ctx.lineTo(slabCenterX, dTopY);
+    ctx.stroke();
+    ctx.fillStyle = "#ff9d87";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`c=${fmt(props.c, 0)}`, centerX, dMidY + 23);
+  } else {
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("c = 0 (conservativo)", centerX, dMidY + 4);
+  }
+
+  // Top mass slab
+  const slabX = slabCenterX - slabW * 0.5;
+  ctx.fillStyle = "#16293d";
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2;
+  ctx.fillRect(slabX, slabY, slabW, slabH);
+  ctx.strokeRect(slabX, slabY, slabW, slabH);
+
+  ctx.fillStyle = "#f6f4ec";
+  ctx.font = "600 12px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(`m = ${fmt(props.m, 0)} kg`, slabCenterX, slabY + 17);
+
+  // Displacement arrow u(t)
+  if (Math.abs(dx) >= 4) {
+    drawArrow(ctx, centerX, slabY - 12, slabCenterX, slabY - 12, "#ffd18c");
+  }
+  ctx.fillStyle = "#ffd18c";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(`u = ${fmt(state.u * 100, 2)} cm`, centerX, slabY - 22);
+
+  // Velocity arrow v(t)
+  const vMax = Math.max(0.05, props.omegaN * Math.max(peakDisp, 0.01));
+  const vLen = Math.max(-44, Math.min(44, (state.v / vMax) * 44));
+  if (Math.abs(vLen) >= 5) {
+    drawArrow(ctx, slabCenterX, slabY - 38, slabCenterX + vLen, slabY - 38, "#80e2d3");
+  }
+  ctx.fillStyle = "#80e2d3";
+  ctx.textAlign = "right";
+  ctx.fillText(`v = ${fmt(state.v, 3)} m/s`, w - 18, 22);
+
+  // Bottom energy balance bar
+  const barX = 24;
+  const barW = w - 48;
+  const barY = h - 30;
+  const barH = 14;
+  const e0 = props.initialEnergy;
+
+  ctx.fillStyle = "#0a1522";
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.strokeStyle = "#314355";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, barY, barW, barH);
+
+  if (e0 > 0) {
+    const wK = Math.max(0, (state.ek / e0) * barW);
+    const wP = Math.max(0, (state.ep / e0) * barW);
+    const wD = Math.max(0, barW - wK - wP);
+    ctx.fillStyle = "#80e2d3";
+    ctx.fillRect(barX, barY, wK, barH);
+    ctx.fillStyle = "#ffd18c";
+    ctx.fillRect(barX + wK, barY, wP, barH);
+    ctx.fillStyle = "#ff9d87";
+    ctx.fillRect(barX + wK + wP, barY, wD, barH);
+  }
+
+  ctx.fillStyle = "#b4c9db";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(
+    `E_k ${e0 > 0 ? fmt((state.ek / e0) * 100, 0) : "0"}% · E_p ${e0 > 0 ? fmt((state.ep / e0) * 100, 0) : "0"}% · E_diss ${e0 > 0 ? fmt((state.eDiss / e0) * 100, 0) : "0"}%`,
+    barX,
+    h - 36
+  );
+
+  $("frameCaption").textContent =
+    `t = ${fmt(state.t, 2)} s · u = ${fmt(state.u * 100, 2)} cm · v = ${fmt(state.v, 3)} m/s · a = ${fmt(state.a, 2)} m/s².`;
+}
+
+function drawResponse(sim, state) {
+  const { ctx, w, h } = sizeCanvas(responseCanvas);
+  const { props, samples } = sim;
+  const pad = { l: 54, r: 22, t: 34, b: 36 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  if (currentMode === "disp") {
+    $("responseTitle").textContent = "Deslocamento u(t): analítico vs. RK4";
+    $("responseLegend").innerHTML =
+      '<span class="mint">━ Analítico</span><span class="gold">• RK4</span><span class="coral">┈ Envelope</span>';
+
+    const maxU = Math.max(0.01, sim.peakDisp * 1.15);
+    const X = (t) => pad.l + (t / props.duration) * plotW;
+    const Y = (u) => pad.t + plotH * 0.5 - (u / maxU) * (plotH * 0.48);
+
+    // Grid
+    ctx.strokeStyle = "#223447";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = pad.l + (plotW * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${fmt((props.duration * i) / 4, 1)} s`, gx, h - 12);
+    }
+    for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+      const gy = pad.t + plotH * 0.5 - frac * (plotH * 0.48);
+      ctx.strokeStyle = frac === 0 ? "#486076" : "#223447";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${fmt(frac * maxU * 100, 1)}`, pad.l - 7, gy + 4);
+    }
+
+    // Envelope for undamped/underdamped
+    if (props.regime === "undamped" || props.regime === "underdamped") {
+      ctx.strokeStyle = "rgba(255, 157, 135, 0.65)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.4;
+      for (const sgn of [1, -1]) {
+        ctx.beginPath();
+        samples.forEach((pt, idx) => {
+          const px = X(pt.t);
+          const py = Y(sgn * pt.envelope);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // Analytical displacement curve
+    ctx.strokeStyle = "#80e2d3";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    samples.forEach((pt, idx) => {
+      const px = X(pt.t);
+      const py = Y(pt.u);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // Sampled RK4 verification dots
+    ctx.fillStyle = "#ffd18c";
+    const dotStride = Math.max(1, Math.floor(samples.length / 28));
+    for (let i = 0; i < samples.length; i += dotStride) {
+      const pt = samples[i];
+      ctx.beginPath();
+      ctx.arc(X(pt.t), Y(pt.uNum), 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Current time cursor
+    const cx = X(state.t);
+    ctx.strokeStyle = "rgba(255, 209, 140, 0.5)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx, pad.t);
+    ctx.lineTo(cx, h - pad.b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffd18c";
+    ctx.beginPath();
+    ctx.arc(cx, Y(state.u), 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("u (cm)", 8, 14);
+    $("responseCaption").textContent =
+      `Desvio máximo |u_RK4 − u_analítico| = ${fmtSci(sim.maxDispError)} m em ${sim.steps} passos (dt = ${fmt(sim.h, 3)} s).`;
+  } else if (currentMode === "energy") {
+    $("responseTitle").textContent = "Balanço de energia E(t) no tempo";
+    $("responseLegend").innerHTML =
+      '<span class="mint">━ E_k</span><span class="gold">━ E_p</span><span class="coral">━ E_diss</span>';
+
+    const maxE = Math.max(1e-6, props.initialEnergy * 1.1);
+    const X = (t) => pad.l + (t / props.duration) * plotW;
+    const Y = (e) => h - pad.b - (e / maxE) * plotH;
+
+    ctx.strokeStyle = "#223447";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const gx = pad.l + (plotW * i) / 4;
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${fmt((props.duration * i) / 4, 1)} s`, gx, h - 12);
+    }
+    for (let i = 0; i <= 4; i++) {
+      const val = (maxE * i) / 4;
+      const gy = Y(val);
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(fmt(val, 1), pad.l - 7, gy + 4);
+    }
+
+    // E0 reference line
+    ctx.strokeStyle = "rgba(246, 244, 236, 0.35)";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, Y(props.initialEnergy));
+    ctx.lineTo(w - pad.r, Y(props.initialEnergy));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const drawSeries = (key, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      samples.forEach((pt, idx) => {
+        const px = X(pt.t);
+        const py = Y(pt[key]);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    };
+    drawSeries("ek", "#80e2d3");
+    drawSeries("ep", "#ffd18c");
+    drawSeries("eDiss", "#ff9d87");
+
+    // Current time cursor
+    const cx = X(state.t);
+    ctx.strokeStyle = "rgba(246, 244, 236, 0.45)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx, pad.t);
+    ctx.lineTo(cx, h - pad.b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("E (J)", 8, pad.t + 6);
+    $("responseCaption").textContent =
+      `E₀ = ${fmt(props.initialEnergy, 2)} J · deriva máxima RK4 |E_k + E_p + E_diss − E₀| / E₀ = ${fmtSci(sim.relEnergyDrift)}.`;
+  } else {
+    $("responseTitle").textContent = "Espaço de fase: velocidade v vs. deslocamento u";
+    $("responseLegend").innerHTML =
+      '<span class="mint">━ Trajetória</span><span class="gold">● Instante t</span>';
+
+    const maxU = Math.max(0.01, sim.peakDisp * 1.15);
+    const maxV = Math.max(
+      0.05,
+      ...samples.map((pt) => Math.abs(pt.v))
+    ) * 1.15;
+    const X = (u) => pad.l + plotW * 0.5 + (u / maxU) * (plotW * 0.46);
+    const Y = (v) => pad.t + plotH * 0.5 - (v / maxV) * (plotH * 0.46);
+
+    ctx.strokeStyle = "#223447";
+    ctx.lineWidth = 1;
+    for (const frac of [-1, -0.5, 0, 0.5, 1]) {
+      const gx = pad.l + plotW * 0.5 + frac * (plotW * 0.46);
+      ctx.strokeStyle = frac === 0 ? "#486076" : "#223447";
+      ctx.beginPath();
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, h - pad.b);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.font = "11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      if (frac !== -0.5 && frac !== 0.5) {
+        ctx.fillText(`${fmt(frac * maxU * 100, 1)} cm`, gx, h - 12);
+      }
+
+      const gy = pad.t + plotH * 0.5 - frac * (plotH * 0.46);
+      ctx.strokeStyle = frac === 0 ? "#486076" : "#223447";
+      ctx.beginPath();
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(w - pad.r, gy);
+      ctx.stroke();
+      ctx.fillStyle = "#9cb4c9";
+      ctx.textAlign = "right";
+      ctx.fillText(fmt(frac * maxV, 2), pad.l - 7, gy + 4);
+    }
+
+    ctx.strokeStyle = "#80e2d3";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    samples.forEach((pt, idx) => {
+      const px = X(pt.u);
+      const py = Y(pt.v);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+
+    // Start point
+    ctx.fillStyle = "#ff9d87";
+    ctx.beginPath();
+    ctx.arc(X(props.u0), Y(props.v0), 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Current point
+    ctx.fillStyle = "#ffd18c";
+    ctx.beginPath();
+    ctx.arc(X(state.u), Y(state.v), 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("v (m/s)", 8, pad.t + 6);
+    $("responseCaption").textContent =
+      props.regime === "undamped"
+        ? "Órbita fechada indica conservação total de energia mecânica (ζ = 0)."
+        : "Espiral ou curva convergente para a origem (0, 0) evidencia dissipação viscosa.";
+  }
+}
+
+function updateReadouts() {
+  if (!currentSim) return;
+  const { props } = currentSim;
+  const state = E03.evaluateAnalytical(props, currentTime);
+  const ePct = props.initialEnergy > 0 ? (state.eMec / props.initialEnergy) * 100 : 0;
+
+  $("statRegime").textContent = `${props.regimeLabel} (${fmt(props.zeta, 2)})`;
+  $("statPeriod").textContent = props.periodD !== null
+    ? `${fmt(props.periodN, 2)} / ${fmt(props.periodD, 2)} s`
+    : `${fmt(props.periodN, 2)} s (sem osc.)`;
+  $("statEnergy").textContent = `${fmt(state.eMec, 2)} J (${fmt(ePct, 1)}%)`;
+  $("statAccuracy").textContent = `${fmtSci(currentSim.maxDispError)} m`;
+
+  $("timeOut").textContent = `t = ${fmt(currentTime, 2)} s`;
+  $("timeRange").value = currentTime.toFixed(2);
+
+  drawFrame(currentSim, state);
+  drawResponse(currentSim, state);
+}
+
+function renderRegimeTable(params) {
+  const rows = E03.compareRegimes(params);
+  $("baseStateInfo").textContent =
+    `m = ${fmt(params.m, 0)} kg · k = ${fmt(params.k, 0)} N/m · u₀ = ${fmt(params.u0 * 100, 1)} cm · v₀ = ${fmt(params.v0, 2)} m/s`;
+
+  $("regimeBody").innerHTML = rows
+    .map((r) => {
+      const td = r.periodD !== null ? `${fmt(r.periodD, 3)}` : "—";
+      const dec = r.logDecrement !== null ? fmt(r.logDecrement, 3) : "—";
+      const t5 = r.timeTo5PctEnergy !== null ? `${fmt(r.timeTo5PctEnergy, 2)} s` : `> ${fmt(params.duration, 0)} s`;
+      return `<tr>
+        <td>${r.regimeLabel}</td>
+        <td class="mono">${fmt(r.zeta, 2)}</td>
+        <td class="mono">${fmt(r.c, 0)}</td>
+        <td class="mono">${td}</td>
+        <td class="mono">${dec}</td>
+        <td class="mono">${t5}</td>
+        <td class="mono">${fmtSci(r.maxDispError)}</td>
+        <td class="mono">${fmtSci(r.relEnergyDrift)}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function recompute() {
+  try {
+    const params = readParams();
+    $("zetaOut").textContent = fmt(params.zeta, 2);
+    $("massOut").textContent = fmt(params.m, 0);
+    $("stiffOut").textContent = fmt(params.k, 0);
+    $("u0Out").textContent = fmt(params.u0, 2);
+    $("v0Out").textContent = fmt(params.v0, 2);
+
+    currentSim = E03.simulateFreeResponse(params);
+    if (currentTime > params.duration) currentTime = params.duration;
+    showError("");
+    updateReadouts();
+    renderRegimeTable(params);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function stopAnim() {
+  animRunning = false;
+  cancelAnimationFrame(animFrame);
+  $("play").textContent = "Animar resposta livre";
+}
+
+function stepAnim(now) {
+  if (!animRunning || !currentSim) return;
+  if (!lastPerf) lastPerf = now;
+  const elapsed = (now - lastPerf) / 1000;
+  lastPerf = now;
+  currentTime += elapsed;
+  if (currentTime >= currentSim.props.duration) {
+    currentTime = 0;
+  }
+  updateReadouts();
+  animFrame = requestAnimationFrame(stepAnim);
+}
+
+$("play").addEventListener("click", () => {
+  if (animRunning) {
+    stopAnim();
+  } else {
+    animRunning = true;
+    lastPerf = 0;
+    $("play").textContent = "Pausar";
+    animFrame = requestAnimationFrame(stepAnim);
+  }
+});
+
+$("timeRange").addEventListener("input", () => {
+  stopAnim();
+  currentTime = Number($("timeRange").value);
+  updateReadouts();
+});
+
+$("resetBtn").addEventListener("click", () => {
+  stopAnim();
+  const p = E03.PRESETS.building;
+  $("zetaInput").value = p.zeta;
+  $("massInput").value = p.m;
+  $("stiffInput").value = p.k;
+  $("u0Input").value = p.u0;
+  $("v0Input").value = p.v0;
+  currentTime = 0;
+  recompute();
+});
+
+for (const id of ["zetaInput", "massInput", "stiffInput", "u0Input", "v0Input"]) {
+  $(id).addEventListener("input", recompute);
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  $("modeDisp").classList.toggle("btn-primary", mode === "disp");
+  $("modeEnergy").classList.toggle("btn-primary", mode === "energy");
+  $("modePhase").classList.toggle("btn-primary", mode === "phase");
+  updateReadouts();
+}
+
+$("modeDisp").addEventListener("click", () => setMode("disp"));
+$("modeEnergy").addEventListener("click", () => setMode("energy"));
+$("modePhase").addEventListener("click", () => setMode("phase"));
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const preset = E03.PRESETS[btn.dataset.preset];
+    if (!preset) return;
+    stopAnim();
+    $("zetaInput").value = preset.zeta;
+    $("massInput").value = preset.m;
+    $("stiffInput").value = preset.k;
+    $("u0Input").value = preset.u0;
+    $("v0Input").value = preset.v0;
+    currentTime = 0;
+    recompute();
+  });
+});
+
+window.addEventListener("resize", updateReadouts);
+recompute();
+</script>
+</html>

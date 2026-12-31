@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E04 · Impermeabilização e hidrograma urbano (SCS-CN) · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E04">Catálogo</a>
+    <a href="e03.html">← E03</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>O que muda quando uma bacia é impermeabilizada?</h1>
+<p>Aplique a mesma chuva sintética pelo método <code>SCS-CN / TR-55</code> comparando uma bacia de referência natural (<code>10%</code> impermeável) com uma bacia urbanizada. Veja como a área impermeável diretamente conectada (<code>DCIA</code>) acelera e amplifica o pico de cheia — e por que o <code>CN</code> composto ponderado costuma subestimar o escoamento frente ao cálculo separado (Ormsbee et al., 2020) e à razão <code>λ = 0,05</code> (Hawkins et al., 2002).</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Impermeabilizar o solo urbano corta a infiltração e transforma chuva que antes recarregava o lençol em enxurrada rápida com picos de cheia muito maiores.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Modelo SCS-CN / TR-55 em chuva sintética comparando o viés do CN composto contra áreas impermeáveis diretamente conectadas (DCIA).</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Eleve a impermeabilização de 10% a 90% e compare a fração escoada com o pico do hidrograma.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros hidrológicos da bacia">
+  <h2>Parâmetros da bacia e da chuva sintética</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Fração impermeável (%): <output id="impOut" class="mono"></output></span>
+      <input type="range" id="impInput" min="0" max="100" step="1" value="45">
+    </label>
+    <label class="field">
+      <span>Chuva total P (mm): <output id="rainOut" class="mono"></output></span>
+      <input type="range" id="rainInput" min="10" max="150" step="5" value="60">
+    </label>
+    <label class="field">
+      <span>Duração da chuva (min): <output id="durOut" class="mono"></output></span>
+      <input type="range" id="durInput" min="20" max="180" step="10" value="60">
+    </label>
+    <label class="field">
+      <span>CN solo permeável: <output id="cnOut" class="mono"></output></span>
+      <input type="range" id="cnInput" min="45" max="85" step="1" value="65">
+    </label>
+    <label class="field">
+      <span>Área da bacia (ha): <output id="areaOut" class="mono"></output></span>
+      <input type="range" id="areaInput" min="5" max="200" step="5" value="25">
+    </label>
+    <div class="field">
+      <span>Abstração inicial (λ = I_a / S)</span>
+      <div class="row" style="justify-content:flex-start;margin-top:4px">
+        <button type="button" id="lambda020" class="btn-primary">λ = 0,20 (TR-55)</button>
+        <button type="button" id="lambda005">λ = 0,05 (Hawkins)</button>
+      </div>
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="natural">Bacia natural (10% imp.)</button>
+    <button type="button" data-preset="suburban">Suburbana (45% imp.)</button>
+    <button type="button" data-preset="dense_urban">Urbana densa (80% imp.)</button>
+    <button type="button" data-preset="frequent_storm">Chuva frequente 25 mm (λ=0,05)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Chuva, infiltração e escoamento em bacia urbana</h2>
+    <small id="simStatus" class="mono mint">Fração impermeável converte precipitação em enxurrada rápida para o canal</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Chuva, infiltração e escoamento em bacia urbana. Fração impermeável converte precipitação em enxurrada rápida para o canal."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">A barra âmbar à direita mostra a fração da chuva que escoa (Q/P). As gotas são ilustrativas. A altura da barra não representa o nível de um canal.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Escoamento direto Q</span><b id="statQ" class="mint"></b></div>
+  <div><span>Vazão de pico Q_p</span><b id="statQp" class="coral"></b></div>
+  <div><span>Tempo de pico t_p</span><b id="statTp" class="gold"></b></div>
+  <div><span>Viés do CN composto</span><b id="statBias" class="coral"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Hietograma e hidrogramas comparados">
+    <div class="row">
+      <h2>Chuva sintética e hidrogramas de escoamento</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Urbanizada (DCIA)</span>
+        <span class="coral">┈ CN composto</span>
+        <span class="gold">━ Natural (10%)</span>
+      </div>
+    </div>
+    <canvas id="hydrographCanvas" role="img" aria-label="Hietograma invertido no topo e comparação entre hidrogramas de uma bacia natural, bacia urbanizada com áreas separadas e bacia com CN composto ponderado."></canvas>
+    <small id="hydrographCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Fechamento do balanço hídrico">
+    <div class="row">
+      <h2>Balanço hídrico: I_a + F + Q = P</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">■ I_a</span>
+        <span class="coral">■ F (infiltração)</span>
+        <span class="mint">■ Q (escoamento)</span>
+      </div>
+    </div>
+    <canvas id="balanceCanvas" role="img" aria-label="Barras empilhadas comparando a partição da chuva total entre abstração inicial, infiltração e escoamento direto nos quatro cenários."></canvas>
+    <small id="balanceCaption"></small>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Tabela comparativa dos cenários hidrológicos">
+  <div class="row">
+    <h2>Comparação dos cenários e fechamento de volume</h2>
+    <small id="tableSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Cenário</th>
+          <th>I_a (mm)</th>
+          <th>F (mm)</th>
+          <th>Q (mm)</th>
+          <th>C = Q/P</th>
+          <th>Q_p (m³/s)</th>
+          <th>t_p (min)</th>
+          <th>Volume (m³)</th>
+          <th>Erro vol.</th>
+        </tr>
+      </thead>
+      <tbody id="scenarioBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Revisão de literatura: por que CN composto e λ = 0,20 subestimam cheias urbanas?</summary>
+  <p>No método <code>SCS-CN / TR-55</code>, a retenção máxima potencial vale <code>S = 25400/CN − 254</code> (mm) e o escoamento direto é <code>Q = (P − I_a)² / (P − I_a + S)</code> para <code>P &gt; I_a</code>. Como essa relação é fortemente não linear, substituir duas áreas distintas (solo permeável e telhado/asfalto <code>CN = 98</code>) por um único <code>CN</code> médio ponderado mascara o início precoce de escoamento nas superfícies impermeáveis (Ormsbee et al., 2020).</p>
+  <p>Além disso, estudos empíricos (Hawkins et al., 2002) apontam que a razão clássica <code>λ = I_a / S = 0,20</code> tende a subestimar o escoamento em chuvas frequentes e bacias muito urbanizadas, onde valores próximos de <code>λ = 0,05</code> aderem melhor às medições. O tempo de concentração também cai com sarjetas e galerias, comprimindo a base do hidrograma e elevando o pico.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Simulação didática com chuva sintética triangular (pico em 40% da duração) e hidrograma unitário triangular adimensional convoluído em passo fixo <code>dt = 2 min</code>. Referências metodológicas: NRCS TR-55 (1986), Hawkins et al. (2002, <em>ASCE/EWRI</em>), Ormsbee et al. (2020) e contexto de drenagem urbana do <a href="https://www.epa.gov/water-research/storm-water-management-model-swmm">SWMM da EPA</a>.</p>
+  <p>O modelo não inclui efeito de propagação hidráulica em condutos, remanso, bacias de detenção ou infraestrutura verde (LID/SuDS), nem substitui projeto real de drenagem urbana.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e04.js"></script>
+<script src="eng-sim.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const hydrographCanvas = $("hydrographCanvas");
+const balanceCanvas = $("balanceCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let currentLambda = 0.2;
+
+function readParams() {
+  return {
+    areaHa: Number($("areaInput").value),
+    rainMm: Number($("rainInput").value),
+    durationMin: Number($("durInput").value),
+    impervFrac: Number($("impInput").value) / 100,
+    cnPerv: Number($("cnInput").value),
+    cnImp: 98,
+    lambda: currentLambda,
+    method: "separated",
+    dtMin: 2,
+  };
+}
+
+function drawHydrograph(cmp) {
+  const { ctx, w, h } = sizeCanvas(hydrographCanvas);
+  const pad = { l: 52, r: 22, t: 54, b: 36 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const series = [cmp.natural, cmp.urbanSeparated, cmp.urbanComposite];
+  const maxT = Math.max(...series.map((s) => s.hydrograph[s.hydrograph.length - 1].tMin));
+  const maxQ = Math.max(0.2, ...series.map((s) => s.peakFlowM3s)) * 1.18;
+  const maxInt = Math.max(1, ...cmp.urbanSeparated.hyetograph.map((b) => b.intensityMmH));
+
+  const X = (t) => pad.l + (t / maxT) * plotW;
+  const Y = (q) => h - pad.b - (q / maxQ) * plotH;
+
+  // Inverted hyetograph at top band
+  const rainBandH = 34;
+  ctx.fillStyle = "rgba(128, 226, 211, 0.28)";
+  for (const bar of cmp.urbanSeparated.hyetograph) {
+    const x1 = X(bar.tStartMin);
+    const x2 = X(bar.tEndMin);
+    const bh = (bar.intensityMmH / maxInt) * rainBandH;
+    ctx.fillRect(x1, 14, Math.max(1, x2 - x1 - 0.5), bh);
+  }
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "10px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "right";
+  ctx.fillText(`Chuva máx: ${fmt(maxInt, 0)} mm/h`, w - pad.r, 12);
+
+  // Grid
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const gx = pad.l + (plotW * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(gx, pad.t);
+    ctx.lineTo(gx, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${fmt((maxT * i) / 4, 0)} min`, gx, h - 12);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxQ * i) / 4;
+    const gy = Y(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(val, 2), pad.l - 7, gy + 4);
+  }
+
+  const drawCurve = (sim, color, dash = []) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    sim.hydrograph.forEach((pt, idx) => {
+      const px = X(pt.tMin);
+      const py = Y(pt.qM3s);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  drawCurve(cmp.natural, "#ffd18c");
+  drawCurve(cmp.urbanComposite, "#ff9d87", [6, 4]);
+  drawCurve(cmp.urbanSeparated, "#80e2d3");
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("Q (m³/s)", 6, pad.t - 6);
+
+  $("hydrographCaption").textContent =
+    `t_c cai de ${fmt(cmp.natural.tcMin, 1)} min (natural) para ${fmt(cmp.urbanSeparated.tcMin, 1)} min (urbanizada), elevando Q_p em ${fmt(cmp.peakRatioVsNatural, 2)}×.`;
+}
+
+function drawBalance(cmp) {
+  const { ctx, w, h } = sizeCanvas(balanceCanvas);
+  const pad = { l: 48, r: 22, t: 28, b: 48 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const items = [
+    { label: "Natural", sim: cmp.natural },
+    { label: "Urb. DCIA", sim: cmp.urbanSeparated },
+    { label: "CN comp.", sim: cmp.urbanComposite },
+    { label: "λ=0,05", sim: cmp.urbanLowLambda },
+  ];
+  const totalP = cmp.urbanSeparated.totalP;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const val = (totalP * i) / 4;
+    const gy = h - pad.b - (val / totalP) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(val, 0), pad.l - 7, gy + 4);
+  }
+
+  const slotW = plotW / items.length;
+  const barW = Math.min(54, slotW * 0.56);
+
+  items.forEach((it, idx) => {
+    const cx = pad.l + slotW * (idx + 0.5);
+    const x = cx - barW * 0.5;
+    const hQ = (it.sim.totalQ / totalP) * plotH;
+    const hF = (it.sim.totalF / totalP) * plotH;
+    const hIa = (it.sim.totalIa / totalP) * plotH;
+
+    let y = h - pad.b;
+    ctx.fillStyle = "#80e2d3";
+    ctx.fillRect(x, y - hQ, barW, hQ);
+    y -= hQ;
+    ctx.fillStyle = "#ff9d87";
+    ctx.fillRect(x, y - hF, barW, hF);
+    y -= hF;
+    ctx.fillStyle = "#ffd18c";
+    ctx.fillRect(x, y - hIa, barW, hIa);
+
+    ctx.fillStyle = "#e9f1f6";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`Q=${fmt(it.sim.totalQ, 1)}`, cx, pad.t - 8);
+
+    ctx.fillStyle = "#b4c9db";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillText(it.label, cx, h - 22);
+  });
+
+  ctx.fillStyle = "#9cb4c9";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("mm", 8, pad.t - 8);
+  $("balanceCaption").textContent =
+    `Em todos os cenários, I_a + F + Q = ${fmt(totalP, 1)} mm (fechamento exato do balanço).`;
+}
+
+function renderTable(cmp) {
+  const rows = [
+    { name: "Natural (10% imp., λ=0,20)", sim: cmp.natural },
+    { name: `Urbanizada (${fmt(cmp.urbanSeparated.params.impervFrac * 100, 0)}% imp., DCIA, λ=${fmt(cmp.urbanSeparated.params.lambda, 2)})`, sim: cmp.urbanSeparated },
+    { name: `Urbanizada (CN composto = ${fmt(cmp.urbanComposite.cnComposite, 1)})`, sim: cmp.urbanComposite },
+    { name: `Urbanizada (DCIA, λ=0,05)`, sim: cmp.urbanLowLambda },
+  ];
+  $("tableSummary").textContent =
+    `Chuva total P = ${fmt(cmp.urbanSeparated.totalP, 1)} mm · Área = ${fmt(cmp.urbanSeparated.params.areaHa, 0)} ha`;
+
+  $("scenarioBody").innerHTML = rows
+    .map(({ name, sim }) => {
+      const errTxt = sim.volumeRelError < 1e-10 ? "< 10⁻¹⁰" : sim.volumeRelError.toExponential(1).replace(".", ",");
+      return `<tr>
+        <td>${name}</td>
+        <td class="mono">${fmt(sim.totalIa, 2)}</td>
+        <td class="mono">${fmt(sim.totalF, 2)}</td>
+        <td class="mono">${fmt(sim.totalQ, 2)}</td>
+        <td class="mono">${fmt(sim.runoffCoeff * 100, 1)}%</td>
+        <td class="mono">${fmt(sim.peakFlowM3s, 3)}</td>
+        <td class="mono">${fmt(sim.timeToPeakMin, 1)}</td>
+        <td class="mono">${fmt(sim.runoffVolumeM3, 0)}</td>
+        <td class="mono">${errTxt}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+function recompute() {
+  try {
+    const params = readParams();
+    $("impOut").textContent = `${fmt(params.impervFrac * 100, 0)}%`;
+    $("rainOut").textContent = `${fmt(params.rainMm, 0)} mm`;
+    $("durOut").textContent = `${fmt(params.durationMin, 0)} min`;
+    $("cnOut").textContent = fmt(params.cnPerv, 0);
+    $("areaOut").textContent = `${fmt(params.areaHa, 0)} ha`;
+
+    const cmp = E04.compareScenarios(params);
+    const canvas = $("simCanvas");
+    Object.assign(canvas.dataset, {
+      imp: Math.round(params.impervFrac * 100), rain: params.rainMm, dur: params.durationMin,
+      runoff: cmp.urbanSeparated.runoffCoeff, infiltration: cmp.urbanSeparated.totalF,
+    });
+    canvas.dispatchEvent(new Event("runoffchange"));
+    showError("");
+
+    const dtAdv = cmp.natural.timeToPeakMin - cmp.urbanSeparated.timeToPeakMin;
+    $("statQ").textContent = `${fmt(cmp.urbanSeparated.totalQ, 2)} mm (${fmt(cmp.urbanSeparated.runoffCoeff * 100, 1)}%)`;
+    $("statQp").textContent = `${fmt(cmp.urbanSeparated.peakFlowM3s, 3)} m³/s (${fmt(cmp.peakRatioVsNatural, 2)}×)`;
+    $("statTp").textContent = `${fmt(cmp.urbanSeparated.timeToPeakMin, 1)} min (${dtAdv >= 0 ? "−" : "+"}${fmt(Math.abs(dtAdv), 1)})`;
+    $("statBias").textContent = `${fmt(cmp.compositeBiasPct, 1)}%`;
+
+    drawHydrograph(cmp);
+    drawBalance(cmp);
+    renderTable(cmp);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function setLambda(val) {
+  currentLambda = val;
+  $("lambda020").classList.toggle("btn-primary", val === 0.2);
+  $("lambda005").classList.toggle("btn-primary", val === 0.05);
+  recompute();
+}
+
+$("lambda020").addEventListener("click", () => setLambda(0.2));
+$("lambda005").addEventListener("click", () => setLambda(0.05));
+
+for (const id of ["impInput", "rainInput", "durInput", "cnInput", "areaInput"]) {
+  $(id).addEventListener("input", recompute);
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = E04.PRESETS[btn.dataset.preset];
+    if (!p) return;
+    $("impInput").value = Math.round(p.impervFrac * 100);
+    $("rainInput").value = p.rainMm;
+    $("durInput").value = p.durationMin;
+    $("cnInput").value = p.cnPerv;
+    $("areaInput").value = p.areaHa;
+    setLambda(p.lambda);
+  });
+});
+
+window.addEventListener("resize", recompute);
+recompute();
+if (window.EngSim) window.EngSim.mount('e04');
+</script>
+</html>
