@@ -120,6 +120,12 @@ Varie a massa, a rigidez e o amortecimento. Acompanhe a energia mecânica e comp
 
 **[Executar E03 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e03.html)** · [Código](experiments/e/e03.js) · [Testes](tests/e03.test.mjs)
 
+### E04 · Hidrograma urbano pelo método SCS-CN
+
+Altere a fração impermeável da bacia e observe o volume de escoamento, a vazão de pico e o tempo até o pico para uma chuva sintética.
+
+**[Executar E04 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e04.html)** · [Código](experiments/e/e04.js) · [Testes](tests/e04.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.

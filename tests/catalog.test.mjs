@@ -33,6 +33,7 @@ test('Navegação · dependências locais existem com a grafia exata', () => {
     'experiments/e/e01.html',
     'experiments/e/e02.html',
     'experiments/e/e03.html',
+    'experiments/e/e04.html',
     ...Array.from({length: 8}, (_, i) => 'experiments/c/c0' + (i+1) + '.html')];
   for (const page of pages) {
     for (const [, ref] of read(page).matchAll(/(?:href|src)="([^"]+)"/g)) {
