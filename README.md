@@ -114,6 +114,12 @@ Explore como a distribuição de carga altera as reações, o esforço cortante 
 
 **[Executar E02 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e02.html)** · [Código](experiments/e/e02.js) · [Testes](tests/e02.test.mjs)
 
+### E03 · Oscilação amortecida
+
+Varie a massa, a rigidez e o amortecimento. Acompanhe a energia mecânica e compare a solução analítica com a integração de Runge–Kutta de quarta ordem.
+
+**[Executar E03 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e03.html)** · [Código](experiments/e/e03.js) · [Testes](tests/e03.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
