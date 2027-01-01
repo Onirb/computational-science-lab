@@ -132,6 +132,12 @@ Compare o preço de venda com o orçamento inicial. Separe os efeitos das quanti
 
 **[Executar E06 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e06.html)** · [Código](experiments/e/e06.js) · [Testes](tests/e06.test.mjs)
 
+### E07 · Curva S e Earned Schedule
+
+Atrase uma atividade e acompanhe o efeito no prazo e no custo da obra. Compare o SPI clássico com o indicador de prazo do Earned Schedule.
+
+**[Executar E07 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e07.html)** · [Código](experiments/e/e07.js) · [Testes](tests/e07.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.

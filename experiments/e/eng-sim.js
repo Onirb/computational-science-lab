@@ -199,7 +199,31 @@
     return 'BDI ' + pct + ' · Preço de venda ' + p.pv1.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
   }
 
-  const DRAWERS = { e06: drawE06, e01: drawE01, e04: drawE04 };
+  function drawE07(ctx, w, h, t, p) {
+    if (!p.tasks) return '';
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, w, h);
+    const end = Math.max(p.at, p.actualDuration, p.baseDuration);
+    const x = week => 36 + (w - 54) * week / end;
+    tag(ctx, 12, 18, 'Base / cenário · semana ' + p.at, C.ink);
+    const now = (t * 1.5) % end;
+    p.tasks.forEach((task, i) => {
+      const y = 30 + (i + 0.5) * (h - 55) / p.tasks.length;
+      tag(ctx, 8, y + 3, task.id, C.ink);
+      ctx.fillStyle = C.muted;
+      ctx.fillRect(x(task.baseES), y - 8, x(task.baseEF) - x(task.baseES), 5);
+      ctx.fillStyle = task.actualEF > task.baseEF ? C.coral : C.blue;
+      ctx.fillRect(x(task.actualES), y, x(task.actualEF) - x(task.actualES), 7);
+    });
+    ctx.fillStyle = C.amber;
+    ctx.fillRect(x(p.at), 25, 2, h - 50);
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(x(now), 25, 1, h - 50);
+    for (let week = 0; week <= end; week += 4) tag(ctx, x(week), h - 7, String(week), C.muted, 'center');
+    return 'Prazo ' + p.actualDuration.toFixed(1).replace('.', ',') + ' sem. · SPI temporal ' + p.metrics.spiTime.toFixed(3).replace('.', ',');
+  }
+
+  const DRAWERS = { e07: drawE07, e06: drawE06, e01: drawE01, e04: drawE04 };
 
   function drawFrame(code, ctx, w, h, t, params) {
     const fn = DRAWERS[code];
