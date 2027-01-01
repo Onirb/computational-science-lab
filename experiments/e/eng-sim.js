@@ -27,6 +27,8 @@
   };
 
   function readParams(code, doc) {
+    const scenario = doc?.getElementById('simCanvas')?.scenario;
+    if (scenario) return scenario;
     if (code === 'e04') {
       const values = doc?.getElementById('simCanvas')?.dataset || {};
       return {
@@ -173,7 +175,31 @@
     return 'Impermeabilização ' + p.imp + '% · Escoamento ' + (100 * level).toFixed(1).replace('.', ',') + '% da chuva';
   }
 
-  const DRAWERS = { e01: drawE01, e04: drawE04 };
+  function drawE06(ctx, w, h, t, p) {
+    if (!p.bdiActual) return '';
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, w, h);
+    const pct = (100 * p.bdiActual.rate).toFixed(2).replace('.', ',') + '%';
+    tag(ctx, 14, 22, 'BDI ' + pct + ' · valores em R$ mil', C.amber);
+    const max = Math.max(p.pv0, p.pv1, 1);
+    const rows = [['CD base', p.cd0], ['CD atual', p.cd1], ['PV base', p.pv0], ['PV atual', p.pv1]];
+    rows.forEach(([label, value], i) => {
+      const y = 36 + (i + 0.5) * (h - 46) / rows.length;
+      const length = (w - 160) * value / max;
+      const color = i % 2 === 0 ? C.muted : i === 1 ? C.blue : C.amber;
+      tag(ctx, 10, y + 4, label, C.ink);
+      ctx.fillStyle = color;
+      ctx.fillRect(76, y - 7, length, 14);
+      if (i % 2) {
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(76 + length * ((t / 3) % 1), y - 7, 2, 14);
+      }
+      tag(ctx, w - 10, y + 4, (value / 1000).toFixed(1).replace('.', ','), color, 'right');
+    });
+    return 'BDI ' + pct + ' · Preço de venda ' + p.pv1.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+  }
+
+  const DRAWERS = { e06: drawE06, e01: drawE01, e04: drawE04 };
 
   function drawFrame(code, ctx, w, h, t, params) {
     const fn = DRAWERS[code];
@@ -217,6 +243,7 @@
     }
     if (btnPlay) btnPlay.addEventListener('click', () => { state.playing = !state.playing; syncBtn(); if (state.playing) ensureLoop(); else renderOnce(); });
     for (const id of ['splitGroup', 'splitRandom']) document.getElementById(id)?.addEventListener('click', renderOnce);
+    canvas.addEventListener('scenariochange', renderOnce);
     if (code === 'e04') canvas.addEventListener('runoffchange', renderOnce);
     if (btnReset) btnReset.addEventListener('click', () => { state.simT = 0; renderOnce(); });
     if (speedSel) speedSel.addEventListener('change', () => { const v = parseFloat(speedSel.value); state.speed = Number.isFinite(v) && v > 0 ? v : 1; });

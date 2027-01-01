@@ -126,6 +126,12 @@ Altere a fração impermeável da bacia e observe o volume de escoamento, a vaz�
 
 **[Executar E04 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e04.html)** · [Código](experiments/e/e04.js) · [Testes](tests/e04.test.mjs)
 
+### E06 · Orçamento de obras e BDI
+
+Compare o preço de venda com o orçamento inicial. Separe os efeitos das quantidades, dos preços unitários e do BDI.
+
+**[Executar E06 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e06.html)** · [Código](experiments/e/e06.js) · [Testes](tests/e06.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
