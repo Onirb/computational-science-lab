@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E06 · Orçamento, BDI TCU 2622/2013 e desvios · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E06">Catálogo</a>
+    <a href="e07.html">E07 →</a>
+    <a href="e04.html">← E04</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Quais itens explicam o desvio de um orçamento?</h1>
+<p>Decomponha a variação do preço de venda (<code>PV = CD × (1 + BDI)</code>) de um orçamento didático de edificação em efeitos exatos de <strong>quantidade (ΔQ)</strong>, <strong>preço unitário (ΔP)</strong>, <strong>taxa de BDI</strong> (fórmula multiplicativa do <code>Acórdão TCU 2622/2013</code>) e suas interações cruzadas, fechando a conciliação sem resíduo.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Desvios de preço de venda em obras não vêm da soma simples: quantidade, preço unitário, interação cruzada e BDI multiplicativo se amplificam em cascata.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Orçamento sintético de referência TCU 2622/2013 com decomposição fechada shift-share sem resíduo.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Altere ΔQ, ΔP e impostos do BDI para acompanhar na simulação e na ponte waterfall quanto cada parcela explica do desvio final.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Controles de variação de preços, quantidades e BDI">
+  <h2>Variações nos serviços principais e parcelas do BDI</h2>
+  <div class="controls">
+    <label class="field">
+      <span>ΔQ% Terraplenagem: <output id="dqTerrOut" class="mono"></output></span>
+      <input type="range" id="dqTerr" min="-30" max="40" step="1" value="18">
+    </label>
+    <label class="field">
+      <span>ΔP% Estrutura: <output id="dpEstrOut" class="mono"></output></span>
+      <input type="range" id="dpEstr" min="-20" max="35" step="1" value="14">
+    </label>
+    <label class="field">
+      <span>ΔP% Instalações: <output id="dpInstOut" class="mono"></output></span>
+      <input type="range" id="dpInst" min="-20" max="35" step="1" value="10">
+    </label>
+    <label class="field">
+      <span>Admin. central AC (%): <output id="acOut" class="mono"></output></span>
+      <input type="range" id="acInput" min="2" max="8" step="0.1" value="4.5">
+    </label>
+    <label class="field">
+      <span>Lucro L (%): <output id="lOut" class="mono"></output></span>
+      <input type="range" id="lInput" min="3" max="14" step="0.1" value="8.5">
+    </label>
+    <label class="field">
+      <span>Tributos I (%): <output id="iOut" class="mono"></output></span>
+      <input type="range" id="iInput" min="3" max="15" step="0.01" value="8.65">
+    </label>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="baseline">Orçamento base (sem desvio)</button>
+    <button type="button" data-preset="inflacao_estrutura">Choque de preço (Estrutura/Inst.)</button>
+    <button type="button" data-preset="aditivo_quantidades">Aditivo de quantidades</button>
+    <button type="button" data-preset="bdi_acima_tcu">BDI acima do 3º quartil TCU</button>
+    <button type="button" data-preset="misto">Cenário misto (Q + P + BDI)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Fluxo de custo direto e camadas multiplicativas do BDI</h2>
+    <small id="simStatus" class="mono mint">Variações de quantidade e preço atravessam AC, lucro e impostos até o preço final</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Fluxo de custo direto e camadas multiplicativas do BDI. Variações de quantidade e preço atravessam AC, lucro e impostos até o preço final."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">Deslize ΔQ e ΔP para enxergar como cada alteração no custo direto é amplificada pelo fator multiplicativo do BDI.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Preço de venda (PV₁ vs. PV₀)</span><b id="statPV" class="mint"></b></div>
+  <div><span>Desvio total (ΔPV)</span><b id="statDelta" class="coral"></b></div>
+  <div><span>BDI TCU 2622/2013</span><b id="statBDI" class="gold"></b></div>
+  <div><span>Maior fator explicativo</span><b id="statDriver" class="mint"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Ponte de decomposição do preço de venda">
+    <div class="row">
+      <h2>Ponte ΔPV: quantidade, preço, BDI e interações</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Base / Redução</span>
+        <span class="coral">■ Acréscimo</span>
+        <span class="gold">■ Final PV₁</span>
+      </div>
+    </div>
+    <canvas id="waterfallCanvas" role="img" aria-label="Gráfico em cascata mostrando a transição do preço de venda base até o executado por efeito de quantidade, preço, interação, BDI e interação CD×BDI."></canvas>
+    <small id="waterfallCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Contribuição por serviço e curva ABC">
+    <div class="row">
+      <h2>Pareto (ABC) dos desvios de custo direto</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Efeito Q</span>
+        <span class="coral">■ Efeito P</span>
+        <span class="gold">━ % acum.</span>
+      </div>
+    </div>
+    <canvas id="paretoCanvas" role="img" aria-label="Gráfico de Pareto ordenando os seis serviços por impacto absoluto no custo direto, separando efeito de quantidade e de preço com curva acumulada."></canvas>
+    <small id="paretoCaption"></small>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Conciliação item a item">
+  <div class="row">
+    <h2>Conciliação por serviço (valores didáticos em R$)</h2>
+    <small id="reconcileSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Serviço</th>
+          <th>Q₀ → Q₁</th>
+          <th>P₀ → P₁</th>
+          <th>CD₀</th>
+          <th>CD₁</th>
+          <th>Efeito Q</th>
+          <th>Efeito P</th>
+          <th>Q × P</th>
+          <th>ΔCD</th>
+        </tr>
+      </thead>
+      <tbody id="budgetBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Fórmula multiplicativa do TCU (2622/2013) e não linearidade de 1/(1 − I)</summary>
+  <p>Pelo <code>Acórdão TCU 2622/2013-Plenário</code>, o BDI é calculado por <code>BDI = [(1 + AC + S + R + G)(1 + DF)(1 + L) / (1 − I)] − 1</code>. Como os tributos incidentes sobre o faturamento bruto (PIS, COFINS, ISS) entram no denominador <code>(1 − I)</code>, cada ponto percentual adicional de tributo amplia o BDI mais do que uma soma linear simples.</p>
+  <p>Para <em>Construção de Edifícios</em>, o acórdão estabelece os quartis <code>20,34%</code> (1º), <code>22,12%</code> (médio) e <code>25,00%</code> (3º). Já a decomposição forense (metodologia <em>shift-share</em> usada em auditorias de engenharia) separa exatamente <code>ΔCD = ΔQ·P₀ + Q₀·ΔP + ΔQ·ΔP</code> e propaga a variação de BDI sem erro de arredondamento.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os seis serviços, quantitativos e custos unitários são inteiramente sintéticos e didáticos. Referências: TCU, <em>Acórdão 2622/2013-Plenário</em> (fórmula e quartis de BDI para edificações) e literatura de engenharia de custos / perícia (decomposição preço-quantidade).</p>
+  <p>A simulação aplica uma única taxa de BDI a todo o orçamento (sem BDI diferenciado para fornecimento de equipamentos nem cronograma de despesas financeiras). Não representa cotação de mercado, tabela SINAPI oficial nem laudo contratual.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e06.js"></script>
+<script src="eng-sim.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const waterfallCanvas = $("waterfallCanvas");
+const paretoCanvas = $("paretoCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const fmtBRL = (v) =>
+  Number.isFinite(v)
+    ? v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 0 })
+    : "—";
+const fmtSignedBRL = (v) => `${v >= 0 ? "+" : "−"}${fmtBRL(Math.abs(v))}`;
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let activeDqPct = { ...E06.PRESETS.misto.dqPct };
+let activeDpPct = { ...E06.PRESETS.misto.dpPct };
+
+function buildInput() {
+  const items = E06.DEFAULT_ITEMS.map((it) => {
+    const dq = (activeDqPct[it.id] || 0) / 100;
+    const dp = (activeDpPct[it.id] || 0) / 100;
+    return {
+      ...it,
+      q1: it.q0 * (1 + dq),
+      p1: it.p0 * (1 + dp),
+    };
+  });
+  const bdiActual = {
+    ac: Number($("acInput").value) / 100,
+    sg: E06.DEFAULT_BDI.sg,
+    r: E06.DEFAULT_BDI.r,
+    df: E06.DEFAULT_BDI.df,
+    l: Number($("lInput").value) / 100,
+    i: Number($("iInput").value) / 100,
+  };
+  return { items, bdiBase: E06.DEFAULT_BDI, bdiActual };
+}
+
+function drawWaterfall(res) {
+  const { ctx, w, h } = sizeCanvas(waterfallCanvas);
+  const pad = { l: 58, r: 16, t: 28, b: 48 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const steps = [
+    { label: "PV₀", start: 0, end: res.pv0, kind: "base" },
+    { label: "ΔQ", start: res.pv0, end: res.pv0 + res.effectQ_pv, kind: "delta" },
+    { label: "ΔP", start: res.pv0 + res.effectQ_pv, end: res.pv0 + res.effectQ_pv + res.effectP_pv, kind: "delta" },
+    { label: "Q×P", start: res.pv0 + res.effectQ_pv + res.effectP_pv, end: res.pv0 + res.effectQ_pv + res.effectP_pv + res.effectQP_pv, kind: "delta" },
+    { label: "ΔBDI", start: res.pv0 + res.effectQ_pv + res.effectP_pv + res.effectQP_pv, end: res.pv0 + res.effectQ_pv + res.effectP_pv + res.effectQP_pv + res.effectBDI_pv, kind: "delta" },
+    { label: "CD×BDI", start: res.pv1 - res.effectCDBDI_pv, end: res.pv1, kind: "delta" },
+    { label: "PV₁", start: 0, end: res.pv1, kind: "final" },
+  ];
+
+  const vals = steps.flatMap((s) => [s.start, s.end]);
+  const maxVal = Math.max(res.pv0, res.pv1, ...vals) * 1.1;
+  const minVal = 0;
+  const Y = (v) => h - pad.b - ((v - minVal) / (maxVal - minVal)) * plotH;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxVal * i) / 4;
+    const gy = Y(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${fmt(val / 1000, 0)}k`, pad.l - 7, gy + 4);
+  }
+
+  const slotW = plotW / steps.length;
+  const barW = Math.min(44, slotW * 0.62);
+
+  steps.forEach((s, idx) => {
+    const cx = pad.l + slotW * (idx + 0.5);
+    const x = cx - barW * 0.5;
+    const y1 = Y(Math.max(s.start, s.end));
+    const y2 = Y(Math.min(s.start, s.end));
+    const bh = Math.max(2, y2 - y1);
+
+    let color = "#80e2d3";
+    if (s.kind === "final") color = "#ffd18c";
+    else if (s.kind === "delta") color = s.end >= s.start ? "#ff9d87" : "#80e2d3";
+
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y1, barW, bh);
+
+    if (idx < steps.length - 1 && idx > 0) {
+      ctx.strokeStyle = "rgba(180, 201, 219, 0.35)";
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(x + barW, Y(s.end));
+      ctx.lineTo(x + slotW, Y(s.end));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = "#b4c9db";
+    ctx.font = "10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(s.label, cx, h - 22);
+  });
+
+  $("waterfallCaption").textContent =
+    `Soma exata das parcelas = ${fmtSignedBRL(res.deltaPV)} · resíduo de conciliação: ${res.closureError < 1e-8 ? "0,00" : fmt(res.closureError, 6)}.`;
+}
+
+function drawPareto(res) {
+  const { ctx, w, h } = sizeCanvas(paretoCanvas);
+  const pad = { l: 50, r: 42, t: 28, b: 48 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const list = res.pareto;
+  const maxAbs = Math.max(10000, ...list.map((it) => Math.abs(it.deltaCD))) * 1.15;
+  const Y = (v) => h - pad.b - (v / maxAbs) * plotH;
+  const Ypct = (p) => h - pad.b - p * plotH;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxAbs * i) / 4;
+    const gy = Y(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${fmt(val / 1000, 0)}k`, pad.l - 7, gy + 4);
+    ctx.textAlign = "left";
+    ctx.fillText(`${i * 25}%`, w - pad.r + 6, gy + 4);
+  }
+
+  const slotW = plotW / list.length;
+  const barW = Math.min(42, slotW * 0.6);
+
+  list.forEach((it, idx) => {
+    const cx = pad.l + slotW * (idx + 0.5);
+    const x = cx - barW * 0.5;
+    const hQ = (Math.abs(it.effectQ_cd) / maxAbs) * plotH;
+    const hP = (Math.abs(it.effectP_cd + it.effectQP_cd) / maxAbs) * plotH;
+
+    let y = h - pad.b;
+    ctx.fillStyle = "#80e2d3";
+    ctx.fillRect(x, y - hQ, barW, hQ);
+    y -= hQ;
+    ctx.fillStyle = "#ff9d87";
+    ctx.fillRect(x, y - hP, barW, hP);
+
+    ctx.fillStyle = "#b4c9db";
+    ctx.font = "10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(it.id, cx, h - 22);
+  });
+
+  // Cumulative % line
+  ctx.strokeStyle = "#ffd18c";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  list.forEach((it, idx) => {
+    const cx = pad.l + slotW * (idx + 0.5);
+    const py = Ypct(it.cumAbsShare);
+    if (idx === 0) ctx.moveTo(cx, py);
+    else ctx.lineTo(cx, py);
+  });
+  ctx.stroke();
+  list.forEach((it, idx) => {
+    const cx = pad.l + slotW * (idx + 0.5);
+    ctx.fillStyle = "#ffd18c";
+    ctx.beginPath();
+    ctx.arc(cx, Ypct(it.cumAbsShare), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const topTwo = list.slice(0, 2);
+  $("paretoCaption").textContent =
+    topTwo.length === 2
+      ? `Top 2 serviços (${topTwo[0].id} + ${topTwo[1].id}) concentram ${fmt(topTwo[1].cumAbsShare * 100, 1)}% do desvio absoluto.`
+      : "";
+}
+
+function renderTable(res) {
+  $("reconcileSummary").textContent =
+    `BDI base: ${fmt(res.bdiBase.rate * 100, 2)}% (soma linear: ${fmt(res.bdiBase.additiveRate * 100, 2)}%) · BDI atual: ${fmt(res.bdiActual.rate * 100, 2)}%`;
+
+  const rows = res.items.map(
+    (it) => `<tr>
+      <td><strong>${it.id}</strong> · ${it.name}</td>
+      <td class="mono">${fmt(it.q0, 0)} → ${fmt(it.q1, 0)} ${it.unit}</td>
+      <td class="mono">${fmtBRL(it.p0)} → ${fmtBRL(it.p1)}</td>
+      <td class="mono">${fmtBRL(it.cd0)}</td>
+      <td class="mono">${fmtBRL(it.cd1)}</td>
+      <td class="mono">${fmtSignedBRL(it.effectQ_cd)}</td>
+      <td class="mono">${fmtSignedBRL(it.effectP_cd)}</td>
+      <td class="mono">${fmtSignedBRL(it.effectQP_cd)}</td>
+      <td class="mono">${fmtSignedBRL(it.deltaCD)}</td>
+    </tr>`
+  );
+
+  rows.push(`<tr style="border-top:2px solid #486076">
+    <td><strong>TOTAL CD</strong></td>
+    <td class="mono">—</td>
+    <td class="mono">—</td>
+    <td class="mono"><strong>${fmtBRL(res.cd0)}</strong></td>
+    <td class="mono"><strong>${fmtBRL(res.cd1)}</strong></td>
+    <td class="mono"><strong>${fmtSignedBRL(res.effectQ_cd)}</strong></td>
+    <td class="mono"><strong>${fmtSignedBRL(res.effectP_cd)}</strong></td>
+    <td class="mono"><strong>${fmtSignedBRL(res.effectQP_cd)}</strong></td>
+    <td class="mono"><strong>${fmtSignedBRL(res.deltaCD)}</strong></td>
+  </tr>`);
+
+  $("budgetBody").innerHTML = rows.join("");
+}
+
+function syncControlsFromState() {
+  $("dqTerr").value = activeDqPct.TERR || 0;
+  $("dpEstr").value = activeDpPct.ESTR || 0;
+  $("dpInst").value = activeDpPct.INST || 0;
+}
+
+function recompute() {
+  try {
+    activeDqPct.TERR = Number($("dqTerr").value);
+    activeDpPct.ESTR = Number($("dpEstr").value);
+    activeDpPct.INST = Number($("dpInst").value);
+
+    $("dqTerrOut").textContent = `${activeDqPct.TERR >= 0 ? "+" : ""}${activeDqPct.TERR}%`;
+    $("dpEstrOut").textContent = `${activeDpPct.ESTR >= 0 ? "+" : ""}${activeDpPct.ESTR}%`;
+    $("dpInstOut").textContent = `${activeDpPct.INST >= 0 ? "+" : ""}${activeDpPct.INST}%`;
+    $("acOut").textContent = `${fmt(Number($("acInput").value), 1)}%`;
+    $("lOut").textContent = `${fmt(Number($("lInput").value), 1)}%`;
+    $("iOut").textContent = `${fmt(Number($("iInput").value), 2)}%`;
+
+    const res = E06.analyzeBudgetVariance(buildInput());
+    showError("");
+
+    $("statPV").textContent = `R$ ${fmt(res.pv1 / 1000, 1)}k (base ${fmt(res.pv0 / 1000, 1)}k)`;
+    $("statDelta").textContent = `${res.deltaPV >= 0 ? "+" : "−"}R$ ${fmt(Math.abs(res.deltaPV) / 1000, 1)}k (${res.deltaPVPct >= 0 ? "+" : ""}${fmt(res.deltaPVPct, 1)}%)`;
+    $("statBDI").textContent = `${fmt(res.bdiActual.rate * 100, 2)}% · ${res.bdiActual.statusLabel}`;
+    $("statDriver").textContent = `${res.dominantFactor.label}`;
+
+    const canvas = $("simCanvas");
+    canvas.scenario = res;
+    canvas.dispatchEvent(new Event("scenariochange"));
+    drawWaterfall(res);
+    drawPareto(res);
+    renderTable(res);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+for (const id of ["dqTerr", "dpEstr", "dpInst", "acInput", "lInput", "iInput"]) {
+  $(id).addEventListener("input", recompute);
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = E06.PRESETS[btn.dataset.preset];
+    if (!p) return;
+    activeDqPct = { ...p.dqPct };
+    activeDpPct = { ...p.dpPct };
+    syncControlsFromState();
+    $("acInput").value = (p.bdiActual.ac * 100).toFixed(1);
+    $("lInput").value = (p.bdiActual.l * 100).toFixed(1);
+    $("iInput").value = (p.bdiActual.i * 100).toFixed(2);
+    recompute();
+  });
+});
+
+window.addEventListener("resize", recompute);
+syncControlsFromState();
+recompute();
+if (window.EngSim) window.EngSim.mount('e06');
+</script>
+</html>

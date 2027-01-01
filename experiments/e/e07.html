@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E07 · Curva S, atraso e Earned Schedule · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E07">Catálogo</a>
+    <a href="e06.html">← E06</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>O que acontece com o desembolso quando uma etapa atrasa?</h1>
+<p>Desloque uma etapa na rede de precedências e compare um <strong>atraso puro</strong> (soma de custos rigorosamente constante) com <strong>custo indireto de canteiro</strong> e <strong>queda de produtividade</strong>. Acompanhe o avanço físico-financeiro nas curvas S (<code>PV</code>, <code>EV</code>, <code>AC</code>) e veja como o <em>Earned Schedule</em> (<code>SPI_t</code>) corrige o viés terminal do <code>SPI</code> clássico.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Nem todo atraso de tarefa atrasa a obra inteira, e perto do término o índice clássico SPI sempre converge para 1,00 — mascarando atrasos reais.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Cronograma fictício com CPM, curva S e Earned Schedule (Lipke) distinguindo caminho crítico de atividade paralela com folga.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Escolha T4 (com folga) versus T2 (crítica), aplique atraso de 3 semanas e avance a data de análise para comparar SPI e SPI_t.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Controles de atraso, produtividade e medição">
+  <h2>Parâmetros do atraso e da medição físico-financeira</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Etapa afetada</span>
+      <select id="taskSelect">
+        <option value="T1">T1 · Preliminares</option>
+        <option value="T2">T2 · Fundações</option>
+        <option value="T3" selected>T3 · Estrutura</option>
+        <option value="T4">T4 · Alvenaria (folga 1 sem.)</option>
+        <option value="T5">T5 · Instalações</option>
+        <option value="T6">T6 · Acabamentos</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Atraso de início (sem.): <output id="shiftOut" class="mono"></output></span>
+      <input type="range" id="shiftInput" min="0" max="6" step="1" value="3">
+    </label>
+    <label class="field">
+      <span>Produtividade: <output id="prodOut" class="mono"></output></span>
+      <input type="range" id="prodInput" min="0.5" max="1.25" step="0.05" value="1">
+    </label>
+    <label class="field">
+      <span>Indireto extra (R$ mil/sem.): <output id="overOut" class="mono"></output></span>
+      <input type="range" id="overInput" min="0" max="30" step="1" value="15">
+    </label>
+    <label class="field">
+      <span>Semana de medição (AT): <output id="atOut" class="mono"></output></span>
+      <input type="range" id="atInput" min="1" max="24" step="1" value="12">
+    </label>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="baseline">Linha de base (sem atraso)</button>
+    <button type="button" data-preset="pure_delay">Atraso puro (+3 sem., custo fixo)</button>
+    <button type="button" data-preset="delay_overhead">Atraso + indireto (15k/sem.)</button>
+    <button type="button" data-preset="productivity_drop">Queda de produtividade (0,65×)</button>
+    <button type="button" data-preset="terminal_spi">Viés terminal do SPI (AT = 18)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<section class="panel sim-panel" aria-label="Simulação interativa">
+  <div class="row">
+    <h2>Simulação · Caminho crítico, folga e Earned Schedule ao vivo</h2>
+    <small id="simStatus" class="mono mint">Atrasos propagam em T1→T2→T3→T5→T6 enquanto a frente paralela T4 absorve até a folga</small>
+  </div>
+  <canvas id="simCanvas" class="canvas-sim" role="img" aria-label="Simulação · Caminho crítico, folga e Earned Schedule ao vivo. Atrasos propagam em T1→T2→T3→T5→T6 enquanto a frente paralela T4 absorve até a folga."></canvas>
+  <div class="sim-bar">
+    <button type="button" id="simPlay" class="sim-primary">Pausar</button>
+    <button type="button" id="simReset">Reiniciar</button>
+    <select id="simSpeed" aria-label="Velocidade da simulação">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="2">2×</option>
+    </select>
+    <span class="sim-caption">As barras cinzas indicam o plano inicial. A linha âmbar marca a semana de análise. Compare os prazos ao atrasar T4 ou T2.</span>
+  </div>
+</section>
+
+<div class="stats">
+  <div><span>Prazo (base → real)</span><b id="statDur" class="gold"></b></div>
+  <div><span>Custo final vs. BAC</span><b id="statCost" class="mint"></b></div>
+  <div><span>SPI clássico vs. SPI_t</span><b id="statSPI" class="coral"></b></div>
+  <div><span>CPI e desvio em AT</span><b id="statCPI" class="mint"></b></div>
+</div>
+
+<div class="grid">
+  <section class="panel" aria-label="Cronograma Gantt comparativo">
+    <div class="row">
+      <h2>Linha do tempo (Gantt): base vs. cenário</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">■ Planejado</span>
+        <span class="mint">■ Real</span>
+        <span class="coral">┈ Medição AT</span>
+      </div>
+    </div>
+    <canvas id="ganttCanvas" role="img" aria-label="Diagrama de Gantt comparando as seis etapas na linha de base e após atraso ou queda de produtividade, com linha vertical na semana de medição AT."></canvas>
+    <small id="ganttCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Curvas S acumuladas e Earned Schedule">
+    <div class="row">
+      <h2>Curvas S: PV, EV, AC e projeção ES</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="gold">━ PV</span>
+        <span class="mint">━ EV</span>
+        <span class="coral">━ AC</span>
+      </div>
+    </div>
+    <canvas id="scurveCanvas" role="img" aria-label="Curvas S acumuladas de valor planejado, valor agregado e custo real com projeção horizontal de Earned Schedule na data de medição."></canvas>
+    <small id="scurveCaption"></small>
+  </section>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Detalhamento por etapa do cronograma">
+  <div class="row">
+    <h2>Precedências, folgas e custos por etapa (R$ mil)</h2>
+    <small id="tableSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Etapa</th>
+          <th>Planejado [ES, EF]</th>
+          <th>Real [ES', EF']</th>
+          <th>Duração (sem.)</th>
+          <th>Atraso prop.</th>
+          <th>Custo base</th>
+          <th>Custo final</th>
+        </tr>
+      </thead>
+      <tbody id="taskBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Por que desembolso baixo pode mascarar atraso e o viés terminal do SPI</summary>
+  <p>Na gestão de valor agregado (<em>Earned Value Management</em>, EVM), confundir fluxo de caixa realizado (<code>AC</code>) com economia é uma armadilha comum: quando uma etapa crítica atrasa, menos dinheiro sai no período — mas o avanço físico (<code>EV</code>) cai junto, preservando ou piorando o custo final quando há despesas indiretas fixas de canteiro.</p>
+  <p>Além disso, a literatura de controle de projetos (Lipke, <em>Earned Schedule</em>) mostra que o índice clássico <code>SPI = EV / PV</code> converge artificialmente para <code>1,00</code> no encerramento de obras atrasadas, pois ao fim <code>EV = PV = BAC</code>. Projetando <code>EV</code> horizontalmente sobre a curva <code>PV</code>, o <em>Earned Schedule</em> mede o atraso em tempo (<code>SPI_t = ES / AT</code>), mantendo o diagnóstico fiel mesmo no término do projeto.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Cronograma fictício de seis etapas (<code>BAC = R$ 800 mil</code>, prazo base <code>15 semanas</code>) modelado com método do caminho crítico (CPM determinístico) e distribuição linear de custo dentro de cada atividade. Referências conceituais: PMI PMBOK (EVM), Walt Lipke (<em>Earned Schedule Management</em>) e literatura de controle físico-financeiro e curvas S em obras.</p>
+  <p>Não considera viés de convergência estocástico (<em>merge event bias</em>), curvas não lineares de mobilização, reajustes inflacionários ou restrições de recursos compartilhados. Experimento didático sem valor contratual.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e07.js"></script>
+<script src="eng-sim.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const ganttCanvas = $("ganttCanvas");
+const scurveCanvas = $("scurveCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let currentPenalty = 0;
+
+function readParams() {
+  return {
+    delayedTaskId: $("taskSelect").value,
+    shiftWeeks: Number($("shiftInput").value),
+    productivityFactor: Number($("prodInput").value),
+    overheadPerWeek: Number($("overInput").value),
+    directCostPenalty: currentPenalty,
+    statusWeek: Number($("atInput").value),
+  };
+}
+
+function drawGantt(res) {
+  const { ctx, w, h } = sizeCanvas(ganttCanvas);
+  const pad = { l: 124, r: 18, t: 26, b: 34 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const maxT = res.maxWeek;
+  const X = (t) => pad.l + (t / maxT) * plotW;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  const step = maxT > 20 ? 4 : 3;
+  for (let t = 0; t <= maxT; t += step) {
+    const gx = X(t);
+    ctx.beginPath();
+    ctx.moveTo(gx, pad.t);
+    ctx.lineTo(gx, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`S${t}`, gx, h - 12);
+  }
+
+  const rowH = plotH / res.tasks.length;
+  res.tasks.forEach((task, idx) => {
+    const yMid = pad.t + rowH * (idx + 0.5);
+    const bh = Math.min(11, rowH * 0.34);
+
+    // Label
+    ctx.fillStyle = "#e9f1f6";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${task.id} · ${task.name.split(" ")[0]}`, pad.l - 8, yMid + 4);
+
+    // Baseline bar (top)
+    ctx.fillStyle = "rgba(255, 209, 140, 0.72)";
+    ctx.fillRect(X(task.baseES), yMid - bh - 1, Math.max(2, X(task.baseEF) - X(task.baseES)), bh);
+
+    // Actual bar (bottom)
+    ctx.fillStyle = task.delayPropagated > 1e-6 ? "#ff9d87" : "#80e2d3";
+    ctx.fillRect(X(task.actualES), yMid + 1, Math.max(2, X(task.actualEF) - X(task.actualES)), bh);
+  });
+
+  // AT line
+  const atX = X(res.metrics.statusWeek);
+  ctx.strokeStyle = "#ff9d87";
+  ctx.setLineDash([4, 3]);
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(atX, pad.t - 6);
+  ctx.lineTo(atX, h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ff9d87";
+  ctx.font = "10.5px ui-monospace, Consolas, monospace";
+  ctx.textAlign = atX > w - 50 ? "right" : "left";
+  ctx.fillText(`AT=${res.metrics.statusWeek}`, atX + (atX > w - 50 ? -4 : 4), pad.t - 10);
+
+  $("ganttCaption").textContent =
+    res.extraWeeks > 0
+      ? `Atraso líquido no término: +${fmt(res.extraWeeks, 1)} sem. (de ${res.baseDuration} para ${fmt(res.actualDuration, 1)} sem.).`
+      : "Nenhuma alteração no prazo final (etapa absorvida pela folga ou sem atraso).";
+}
+
+function drawSCurve(res) {
+  const { ctx, w, h } = sizeCanvas(scurveCanvas);
+  const pad = { l: 48, r: 20, t: 26, b: 34 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const maxT = res.maxWeek;
+  const maxC = Math.max(res.bac, res.totalAC) * 1.1;
+  const X = (t) => pad.l + (t / maxT) * plotW;
+  const Y = (c) => h - pad.b - (c / maxC) * plotH;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  const step = maxT > 20 ? 4 : 3;
+  for (let t = 0; t <= maxT; t += step) {
+    const gx = X(t);
+    ctx.beginPath();
+    ctx.moveTo(gx, pad.t);
+    ctx.lineTo(gx, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`S${t}`, gx, h - 12);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const val = (maxC * i) / 4;
+    const gy = Y(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(val, 0), pad.l - 7, gy + 4);
+  }
+
+  const drawLine = (key, color, dash = []) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    res.curve.forEach((pt, idx) => {
+      const px = X(pt.t);
+      const py = Y(pt[key]);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  drawLine("pv", "#ffd18c");
+  drawLine("ac", "#ff9d87", [5, 3]);
+  drawLine("ev", "#80e2d3");
+
+  // Earned schedule horizontal projection from (AT, EV) to (ES, EV)
+  const m = res.metrics;
+  ctx.strokeStyle = "rgba(128, 226, 211, 0.7)";
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(X(m.statusWeek), Y(m.ev));
+  ctx.lineTo(X(m.es), Y(m.ev));
+  ctx.lineTo(X(m.es), h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#80e2d3";
+  ctx.beginPath();
+  ctx.arc(X(m.statusWeek), Y(m.ev), 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffd18c";
+  ctx.beginPath();
+  ctx.arc(X(m.es), Y(m.ev), 4.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  $("scurveCaption").textContent =
+    `Em AT = ${m.statusWeek} sem.: EV = R$ ${fmt(m.ev, 0)}k corresponde ao planejado na semana ES = ${fmt(m.es, 2)} (SV_t = ${fmt(m.svTime, 2)} sem.).`;
+}
+
+function renderTable(res) {
+  $("tableSummary").textContent =
+    `BAC = R$ ${fmt(res.bac, 0)}k · Indireto extra = R$ ${fmt(res.overheadCost, 1)}k · Total final = R$ ${fmt(res.totalAC, 1)}k`;
+
+  $("taskBody").innerHTML = res.tasks
+    .map(
+      (t) => `<tr>
+        <td><strong>${t.id}</strong> · ${t.name}</td>
+        <td class="mono">[${fmt(t.baseES, 1)}, ${fmt(t.baseEF, 1)}]</td>
+        <td class="mono">[${fmt(t.actualES, 1)}, ${fmt(t.actualEF, 1)}]</td>
+        <td class="mono">${fmt(t.baseDuration, 1)} → ${fmt(t.actualDuration, 1)}</td>
+        <td class="mono">${t.delayPropagated > 1e-6 ? `+${fmt(t.delayPropagated, 1)}` : "0,0"}</td>
+        <td class="mono">${fmt(t.baseCost, 1)}</td>
+        <td class="mono">${fmt(t.actualCost, 1)}</td>
+      </tr>`
+    )
+    .join("");
+}
+
+function recompute() {
+  try {
+    const params = readParams();
+    $("shiftOut").textContent = `${params.shiftWeeks} sem.`;
+    $("prodOut").textContent = `${fmt(params.productivityFactor, 2)}×`;
+    $("overOut").textContent = `${params.overheadPerWeek}`;
+    $("atOut").textContent = `S${params.statusWeek}`;
+
+    const res = E07.simulateScheduleScenario(params);
+    showError("");
+
+    const m = res.metrics;
+    $("statDur").textContent = `${res.baseDuration} → ${fmt(res.actualDuration, 1)} sem.`;
+    $("statCost").textContent = `R$ ${fmt(res.totalAC, 0)}k (${res.costDelta > 0.01 ? `+${fmt(res.costDelta, 0)}k` : "invariante"})`;
+    $("statSPI").textContent = `${fmt(m.spi, 3)} vs. ${fmt(m.spiTime, 3)}`;
+    $("statCPI").textContent = `${fmt(m.cpi, 3)} (CV=${m.cv >= 0 ? "+" : ""}${fmt(m.cv, 0)}k)`;
+
+    const canvas = $("simCanvas");
+    canvas.scenario = { ...res, at: params.statusWeek };
+    canvas.dispatchEvent(new Event("scenariochange"));
+    drawGantt(res);
+    drawSCurve(res);
+    renderTable(res);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+for (const id of ["taskSelect", "shiftInput", "prodInput", "overInput", "atInput"]) {
+  $(id).addEventListener("input", recompute);
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = E07.PRESETS[btn.dataset.preset];
+    if (!p) return;
+    $("taskSelect").value = p.delayedTaskId;
+    $("shiftInput").value = p.shiftWeeks;
+    $("prodInput").value = p.productivityFactor;
+    $("overInput").value = p.overheadPerWeek;
+    $("atInput").value = p.statusWeek;
+    currentPenalty = p.directCostPenalty;
+    recompute();
+  });
+});
+
+window.addEventListener("resize", recompute);
+recompute();
+if (window.EngSim) window.EngSim.mount('e07');
+</script>
+</html>
