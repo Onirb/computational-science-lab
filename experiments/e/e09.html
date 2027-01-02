@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E09 · Flambagem de barras: Aço vs. Madeira · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E09">Catálogo</a>
+    <a href="e08.html">← E08</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Por que uma barra esbelta flamba antes de escoar?</h1>
+<p><strong>Estudo didático com versões históricas das normas, sem validade para dimensionamento de obras.</strong> Compare barras comprimidas dos projetos de 2017 em <strong>Aço</strong> (cantoneira <code>L 50,8×9,5</code> MR250, NBR 8800) e <strong>Madeira</strong> (Champagne <code>4×15 cm</code>, NBR 7190/97). Ao aumentar o comprimento <code>L</code> ou usar seção simples, a instabilidade derruba a carga resistente muito abaixo do escoamento plástico.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>Uma barra esbelta comprimida entra em colapso por flambagem lateral muito antes de atingir o limite de escoamento do material.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Auditoria dos memoriais de 2017 (madeira Champagne 4×15 cm vs. aço L 50,8×9,5) confrontando NBR 8800 (1988 vs. 2008) e NBR 7190/97.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Varie o comprimento destravado e compare cantoneira simples contra dupla para observar a queda de esbeltez e o ganho de carga crítica.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros da barra e predefinições">
+  <h2>Seleção de perfil, vinculação e barras históricas de 2017</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Seção transversal</span>
+      <select id="profileSelect">
+        <option value="steel_single">Aço · Cantoneira simples L 50,8×9,5</option>
+        <option value="steel_double">Aço · Cantoneira dupla 2×L 50,8×9,5</option>
+        <option value="wood_single">Madeira · Champagne simples 4×15 cm</option>
+        <option value="wood_double">Madeira · Champagne dupla 2×(4×15 cm)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Fator de flambagem K</span>
+      <select id="kSelect">
+        <option value="0.5">K = 0,5 (biengastada)</option>
+        <option value="0.7">K = 0,7 (engastada–rotulada)</option>
+        <option value="1" selected>K = 1,0 (birrotulada · treliça)</option>
+        <option value="2">K = 2,0 (engastada–livre)</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Compressão solicitante N_d (kN): <output id="ndOut" class="mono"></output></span>
+      <input type="range" id="ndInput" min="2" max="150" step="0.01" value="35.67">
+    </label>
+    <div class="field">
+      <span>Comparação direta <code>1×</code> vs. <code>2×</code></span>
+      <small id="pairNote"></small>
+    </div>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="b10_16_steel">B10-16 · Aço simples (128 cm)</button>
+    <button type="button" data-preset="b8_10_steel">B8-10 · Aço dupla (100 cm)</button>
+    <button type="button" data-preset="b9_11_wood">B9-11 · Madeira (104 cm)</button>
+    <button type="button" data-preset="b17_20_wood">B17-20 · Madeira (128 cm)</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Curvas normalizadas de flambagem">
+    <div class="row">
+      <h2>Curvas normalizadas (σ_crít / f_d vs. λ)</h2>
+      <div class="legend" style="font-size:12.5px">
+        <span class="mint">━ Aço 2008</span>
+        <span class="gold">━ Aço 1988 (c)</span>
+        <span class="coral">━ Madeira 97</span>
+      </div>
+    </div>
+    <canvas id="curveCanvas" role="img" aria-label="Curvas de flambagem de Euler, NBR 8800:2008, NBR 8800/88 curva c e NBR 7190/97 com marcação dos limites normativos de esbeltez."></canvas>
+    <small id="curveCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Deformada da barra e seção transversal">
+    <div class="row">
+      <h2>Barra comprimida e seção transversal</h2>
+      <div class="legend" style="font-size:12.5px">
+        <span class="mint">■ Seção</span>
+        <span class="gold">┈ Eixo fraco (r_mín)</span>
+      </div>
+    </div>
+    <canvas id="barCanvas" role="img" aria-label="Visualização da flambagem axial da barra com deflexão senoidal proporcional à razão de carga e detalhe da seção simples ou dupla."></canvas>
+    <small id="barCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="play">Animar comprimento L</button>
+  <input type="range" id="lenRange" min="40" max="320" step="2" value="128" aria-label="Comprimento destravado L em centímetros">
+  <output id="lenOut" class="gold"></output>
+  <button type="button" id="resetBtn">Restaurar</button>
+</div>
+
+<div class="stats">
+  <div><span>Esbeltez λ = KL/r_mín</span><b id="statLambda" class="gold"></b></div>
+  <div><span>Carga crítica de Euler (N_E)</span><b id="statEuler" class="mint"></b></div>
+  <div><span>Resistência de cálculo (N_Rd)</span><b id="statNRd" class="mint"></b></div>
+  <div><span>Utilização e regime</span><b id="statUtil" class="coral"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Auditoria dos memoriais de 2017">
+  <div class="row">
+    <h2>Auditoria dos memoriais de 2017 (NBR 7190/97 e NBR 8800)</h2>
+    <small id="auditSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Achado / Caso</th>
+          <th>Memorial histórico (2017)</th>
+          <th>Cálculo corrigido / canônico</th>
+          <th>Impacto verificado</th>
+        </tr>
+      </thead>
+      <tbody id="auditBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Como as normas tratam esbeltez e segunda ordem (aço vs. madeira)?</summary>
+  <p>Na <strong>NBR 8800:2008</strong>, barras de aço comprimidas usam a esbeltez reduzida <code>λ₀ = (λ/π)√(Q f_y / E)</code> para calcular o fator de redução <code>χ = 0,658^{λ₀²}</code> (<code>λ₀ ≤ 1,5</code>) ou <code>χ = 0,877 / λ₀²</code> (<code>λ₀ &gt; 1,5</code>), respeitando o limite <code>KL/r ≤ 200</code>. Na revisão de 1988 adotada pelo memorial, usava-se a curva <code>c</code> (<code>α = 0,384</code>) com <code>E = 20.500 kN/cm²</code> e <code>φ_c = 0,90</code>.</p>
+  <p>Na <strong>NBR 7190/97</strong> para madeira (Champagne, <code>f_c0d = 279,6 kgf/cm²</code>, <code>E_c0,ef = 96.608,4 kgf/cm²</code>), peças curtas (<code>λ ≤ 40</code>) verificam apenas compressão simples; peças medianamente esbeltas e esbeltas (<code>40 &lt; λ ≤ 140</code>) somam excentricidade acidental (<code>L_e/300</code>), inicial (<code>b/30</code>) e complementar de fluência (<code>e_c</code> para <code>λ &gt; 80</code>), amplificadas pelo fator <code>F_E / (F_E − F_d)</code>. Acima de <code>λ = 140</code> (super-esbeltas), a madeira é rejeitada.</p>
+</details>
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Os exemplos usam parâmetros de exercícios de graduação de 2017. A conversão adotada é <code>1 kgf = 9,80665 N</code>.</p>
+  <p>O modelo assume compressão axial concêntrica idealizada (sem momentos externos ou excentricidades nas ligações de extremidade e sem flexão oblíqua de terças, reservada a <code>E11</code>). Experimento estritamente didático que <strong>não constitui dimensionamento estrutural nem validação para obras</strong>.</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e09.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const curveCanvas = $("curveCanvas");
+const barCanvas = $("barCanvas");
+const { sizeCanvas, drawArrow } = LabUI;
+const fmt = (v, d = 2) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+const curves = E09.sampleComparisonCurves(220, 110);
+const woodAudit = E09.auditWood2017Bug();
+let currentRes = null;
+let animFrame = 0;
+let animPaused = false;
+
+function drawCurves(res) {
+  const { ctx, w, h } = sizeCanvas(curveCanvas);
+  const pad = { l: 48, r: 16, t: 20, b: 30 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const X = (lam) => pad.l + (lam / 220) * plotW;
+  const Y = (ratio) => h - pad.b - (Math.min(1.25, Math.max(0, ratio)) / 1.25) * plotH;
+
+  // Grid lines
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (const r of [0, 0.25, 0.5, 0.75, 1.0, 1.25]) {
+    const py = Y(r);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, py);
+    ctx.lineTo(w - pad.r, py);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(fmt(r, 2), pad.l - 6, py + 4);
+  }
+  ctx.textAlign = "center";
+  for (const lam of [0, 40, 80, 120, 140, 180, 200]) {
+    const px = X(lam);
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = (lam === 140 || lam === 200) ? "#ff9e7d" : "#9cb4c9";
+    ctx.fillText(String(lam), px, h - 10);
+  }
+
+  // Normative limits markers (140 wood, 200 steel)
+  const drawLimit = (lam, label) => {
+    const px = X(lam);
+    ctx.strokeStyle = "rgba(255, 158, 125, 0.45)";
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(px, pad.t);
+    ctx.lineTo(px, h - pad.b);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ff9e7d";
+    ctx.font = "10.5px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText(label, px - 3, pad.t + 12);
+  };
+  drawLimit(140, "λ=140 Mad.");
+  drawLimit(200, "λ=200 Aço");
+
+  const plotLine = (key, color, dashed = false) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = dashed ? 1.4 : 2.1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    curves.forEach((pt, idx) => {
+      const px = X(pt.lambda);
+      const py = Y(pt[key]);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  plotLine("eulerSteel", "#8aa4ba", true);
+  plotLine("steel2008", "#80e2d3");
+  plotLine("steel1988", "#ffd18c");
+  plotLine("woodChampagne", "#ff9e7d");
+
+  // Active point dot
+  const activeRatio = res.NRdKn / res.NplKn;
+  const pxCur = X(Math.min(220, res.lambda));
+  const pyCur = Y(activeRatio);
+  ctx.fillStyle = "#f6f4ec";
+  ctx.beginPath();
+  ctx.arc(pxCur, pyCur, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = res.material === "steel" ? "#80e2d3" : "#ff9e7d";
+  ctx.beginPath();
+  ctx.arc(pxCur, pyCur, 3.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  $("curveCaption").textContent =
+    `Em λ = ${fmt(res.lambda, 2)}: razão resistente N_Rd / N_pl = ${fmt(activeRatio * 100, 1)}%` +
+    (res.slendernessOk ? "." : ` (acima do limite normativo ${res.slendernessLimit}!).`);
+}
+
+function drawBar(res) {
+  const { ctx, w, h } = sizeCanvas(barCanvas);
+  const barX = w * 0.28;
+  const topY = 38;
+  const botY = h - 38;
+  const spanPx = botY - topY;
+
+  // Compression arrows
+  drawArrow(ctx, barX, topY - 26, barX, topY - 4, "#ffd18c");
+  drawArrow(ctx, barX, botY + 26, barX, botY + 4, "#ffd18c");
+  ctx.fillStyle = "#ffd18c";
+  ctx.font = "11px ui-monospace, Consolas, monospace";
+  ctx.textAlign = "left";
+  ctx.fillText(`N_d = ${fmt(res.NdKn, 2)} kN`, barX + 12, topY - 12);
+
+  // Undeformed centerline
+  ctx.strokeStyle = "#394f64";
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(barX, topY);
+  ctx.lineTo(barX, botY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Buckling amplitude proportional to load / Euler load (capped for clarity)
+  const ratio = Math.min(1.4, res.NdKn / Math.max(0.1, res.NeKn));
+  const amp = 6 + ratio * 38;
+  const isOverloaded = !res.passes;
+  ctx.strokeStyle = isOverloaded ? "#ff9e7d" : "#80e2d3";
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  for (let i = 0; i <= 60; i++) {
+    const t = i / 60;
+    const py = topY + t * spanPx;
+    const modeShape = res.K <= 0.55
+      ? 0.5 * (1 - Math.cos(2 * Math.PI * t))
+      : res.K >= 1.8
+        ? (1 - Math.cos(0.5 * Math.PI * t))
+        : Math.sin(Math.PI * t);
+    const px = barX + amp * modeShape;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Ends markers
+  for (const py of [topY, botY]) {
+    ctx.fillStyle = "#b4c9db";
+    ctx.beginPath();
+    ctx.arc(barX, py, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cross-section schematic on the right side
+  const cx = w * 0.72;
+  const cy = h * 0.48;
+  ctx.fillStyle = "rgba(128, 226, 211, 0.22)";
+  ctx.strokeStyle = "#80e2d3";
+  ctx.lineWidth = 2;
+
+  if (res.profileId === "steel_single") {
+    // Single equal-leg L shape
+    ctx.beginPath();
+    ctx.moveTo(cx - 32, cy - 32);
+    ctx.lineTo(cx - 18, cy - 32);
+    ctx.lineTo(cx - 18, cy + 18);
+    ctx.lineTo(cx + 32, cy + 18);
+    ctx.lineTo(cx + 32, cy + 32);
+    ctx.lineTo(cx - 32, cy + 32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Diagonal weak z-axis
+    ctx.strokeStyle = "#ffd18c";
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx - 38, cy - 10);
+    ctx.lineTo(cx + 22, cy + 44);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffd18c";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("eixo z (r_z = 0,99 cm)", cx, cy + 62);
+  } else if (res.profileId === "steel_double") {
+    // Back-to-back double L
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 6, cy - 32);
+      ctx.lineTo(cx + s * 18, cy - 32);
+      ctx.lineTo(cx + s * 18, cy + 18);
+      ctx.lineTo(cx + s * 46, cy + 18);
+      ctx.lineTo(cx + s * 46, cy + 32);
+      ctx.lineTo(cx + s * 6, cy + 32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#ffd18c";
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx - 52, cy + 10);
+    ctx.lineTo(cx + 52, cy + 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffd18c";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("eixo x (r_x = 1,51 cm)", cx, cy + 62);
+  } else if (res.profileId === "wood_single") {
+    ctx.fillRect(cx - 12, cy - 42, 24, 84);
+    ctx.strokeRect(cx - 12, cy - 42, 24, 84);
+    ctx.strokeStyle = "#ffd18c";
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 52);
+    ctx.lineTo(cx, cy + 52);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffd18c";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("4×15 cm (r_x = 1,15 cm)", cx, cy + 68);
+  } else {
+    ctx.fillRect(cx - 32, cy - 42, 22, 84);
+    ctx.strokeRect(cx - 32, cy - 42, 22, 84);
+    ctx.fillRect(cx + 10, cy - 42, 22, 84);
+    ctx.strokeRect(cx + 10, cy - 42, 22, 84);
+    ctx.strokeStyle = "#ffd18c";
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 52);
+    ctx.lineTo(cx, cy + 52);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#ffd18c";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("2×(4×15) espaçada (r_x = 4,08 cm)", cx, cy + 68);
+  }
+
+  $("barCaption").textContent =
+    `L = ${fmt(res.L, 0)} cm · L_e = ${fmt(res.Le, 0)} cm · A_g = ${fmt(res.Ag, 2)} cm² · N_pl = ${fmt(res.NplKn, 1)} kN.`;
+}
+
+function renderAuditTable(res) {
+  const s1 = E09.computeSteelBuckling({ profileId: "steel_single", L: res.L, K: res.K, NdKn: res.NdKn });
+  const s2 = E09.computeSteelBuckling({ profileId: "steel_double", L: res.L, K: res.K, NdKn: res.NdKn });
+  const lamDrop = ((s1.lambda - s2.lambda) / s1.lambda) * 100;
+  const eulerGain = s2.NeKn / s1.NeKn;
+
+  $("pairNote").textContent =
+    `Em L=${fmt(res.L, 0)} cm (aço): 1×L tem λ=${fmt(s1.lambda, 1)}, 2×L tem λ=${fmt(s2.lambda, 1)} (−${fmt(lamDrop, 1)}%, Euler ${fmt(eulerGain, 1)}×).`;
+
+  const sRef = E09.computeSteelBuckling({ profileId: "steel_single", L: 128, K: 1, NdKn: 35.67 });
+  $("auditSummary").textContent = `Referências verificadas: Madeira B9-11 (2017) e Aço B10-16 (L = 128 cm).`;
+
+  const rows = [
+    [
+      "Madeira B9-11 (4×15 cm, L=104 cm, Fd=1.232,87 kgf)",
+      `σ_c = ${fmt(woodAudit.sigmaCHistoricalBug, 2)} kg/cm² (usou M_xd/A) · K_m=0,5 → util = ${fmt(woodAudit.utilHistoricalBug, 3)}`,
+      `σ_c = ${fmt(woodAudit.sigmaCCorrect, 2)} kg/cm² (F_d/A) · K_m=1,0 → util = ${fmt(woodAudit.utilCorrect, 3)}`,
+      "Subestimou a utilização em ~50% (ainda passa ≤ 1)",
+    ],
+    [
+      "Aço B10-16 (L 50,8×9,5, L=128 cm, N_d=35,67 kN)",
+      `NBR 8800/88 curva c (E=20.500, φ_c=0,90): N_Rd = ${fmt(sRef.NRd1988Kn, 2)} kN`,
+      `NBR 8800:2008 (E=20.000, γ_a1=1,10): N_Rd = ${fmt(sRef.NRd2008Kn, 2)} kN`,
+      `Diferença normativa controlada (~${fmt(Math.abs(sRef.NRd2008Kn - sRef.NRd1988Kn), 2)} kN)`,
+    ],
+    [
+      `Ganho geométrico 1×L → 2×L (L=${fmt(res.L, 0)} cm, K=${fmt(res.K, 1)})`,
+      `1×L: r_z=0,99 cm · λ=${fmt(s1.lambda, 1)} · N_E=${fmt(s1.NeKn, 1)} kN`,
+      `2×L: r_x=1,51 cm · λ=${fmt(s2.lambda, 1)} · N_E=${fmt(s2.NeKn, 1)} kN`,
+      `−${fmt(lamDrop, 1)}% em esbeltez e ${fmt(eulerGain, 2)}× na carga crítica`,
+    ],
+  ];
+
+  $("auditBody").innerHTML = rows
+    .map((r) => `<tr><td>${r[0]}</td><td class="coral">${r[1]}</td><td class="mint">${r[2]}</td><td>${r[3]}</td></tr>`)
+    .join("");
+}
+
+function render() {
+  try {
+    const profileId = $("profileSelect").value;
+    const L = Number($("lenRange").value);
+    const K = Number($("kSelect").value);
+    const NdKn = Number($("ndInput").value);
+
+    $("lenOut").textContent = `L = ${fmt(L, 0)} cm`;
+    $("ndOut").textContent = `${fmt(NdKn, 2)} kN`;
+
+    currentRes = E09.computeBar({ profileId, L, K, NdKn });
+    showError("");
+
+    $("statLambda").textContent = `${fmt(currentRes.lambda, 2)} / ${currentRes.slendernessLimit}`;
+    $("statEuler").textContent = `${fmt(currentRes.NeKn, 1)} kN`;
+    $("statNRd").textContent = `${fmt(currentRes.NRdKn, 2)} kN`;
+
+    const modeMap = {
+      escoamento: "Escoamento",
+      flambagem_inelastica: "Flamb. inelástica",
+      flambagem_elastica: "Flamb. elástica",
+      esbeltez_excedida: "λ > 200 (excedido)",
+      curta: "Curta (λ ≤ 40)",
+      medianamente_esbelta: "Med. esbelta",
+      esbelta: "Esbelta (2ª ordem)",
+      super_esbelta: "λ > 140 (rejeitada)",
+    };
+    const modeLabel = modeMap[currentRes.governingMode || currentRes.regime] || "";
+    const utilPct = Number.isFinite(currentRes.utilization) ? `${fmt(currentRes.utilization * 100, 1)}%` : "∞";
+    const utilEl = $("statUtil");
+    utilEl.textContent = `${utilPct} · ${modeLabel}`;
+    utilEl.className = currentRes.passes ? "mint" : "coral";
+
+    drawCurves(currentRes);
+    drawBar(currentRes);
+    renderAuditTable(currentRes);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function stopAnim() {
+  cancelAnimationFrame(animFrame);
+  animFrame = 0;
+  animPaused = false;
+  $("play").textContent = "Animar comprimento L";
+}
+
+$("play").onclick = () => {
+  if (animFrame) {
+    cancelAnimationFrame(animFrame);
+    animFrame = 0;
+    animPaused = true;
+    $("play").textContent = "Continuar";
+    return;
+  }
+  let startL = animPaused ? Number($("lenRange").value) : 40;
+  if (startL >= 300) startL = 40;
+  const startTime = performance.now();
+  const duration = 3400 * ((300 - startL) / 260);
+  animPaused = false;
+  $("play").textContent = "Pausar";
+  const tick = (now) => {
+    const frac = duration > 0 ? Math.min(1, (now - startTime) / duration) : 1;
+    $("lenRange").value = Math.round(startL + (300 - startL) * frac);
+    render();
+    if (frac >= 1) { stopAnim(); return; }
+    animFrame = requestAnimationFrame(tick);
+  };
+  animFrame = requestAnimationFrame(tick);
+};
+
+for (const id of ["profileSelect", "lenRange", "kSelect", "ndInput"]) {
+  $(id).addEventListener("input", () => { stopAnim(); render(); });
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    stopAnim();
+    const p = E09.PRESETS[btn.dataset.preset];
+    if (!p) return;
+    $("profileSelect").value = p.profileId;
+    $("lenRange").value = p.L;
+    $("kSelect").value = String(p.K);
+    $("ndInput").value = p.NdKn.toFixed(2);
+    render();
+  });
+});
+
+$("resetBtn").onclick = () => {
+  stopAnim();
+  $("profileSelect").value = "steel_single";
+  $("lenRange").value = 128;
+  $("kSelect").value = "1";
+  $("ndInput").value = 35.67;
+  render();
+};
+
+new ResizeObserver(() => {
+  if (currentRes) {
+    drawCurves(currentRes);
+    drawBar(currentRes);
+  }
+}).observe(curveCanvas);
+
+render();
+</script>
+</html>
