@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E08 · Fluxo de resíduos da construção (CONAMA 307 / MFA) · Computational Science Lab</title>
+<link rel="stylesheet" href="../../assets/lab.css">
+<main>
+<header>
+  <a class="brand" href="../../catalogo.html"><b>◉</b>Computational Science Lab</a>
+  <nav class="site-nav">
+    <a href="../../catalogo.html#E08">Catálogo</a>
+    <a href="e07.html">← E07</a>
+    <a href="../c/c01.html">Bloco C</a>
+    <a href="../d/d01.html">Bloco D</a>
+    <a href="../../index.html">A01</a>
+    <a href="../../a03.html">A03</a>
+  </nav>
+</header>
+
+<h1>Como a separação de resíduos altera o destino dos materiais?</h1>
+<p>Acompanhe a análise de fluxo de massa (<em>Material Flow Analysis</em>, MFA) de um canteiro fictício com <code>100</code> unidades de resíduos classificados segundo a <strong>Resolução CONAMA 307/2002</strong> (Classes A, B, C e D). Altere a segregação na fonte, a perda na triagem e a contaminação cruzada (ex.: gesso Classe C misturado a concreto Classe A) preservando conservação exata de massa em todas as etapas.</p>
+
+<section class="scenario-grid" aria-label="Problema e cenário de uso">
+  <div class="scenario-item"><b>O problema</b><p>A reciclagem efetiva na obra despenca rapidamente quando a triagem tem perdas ou contaminação cruzada entre classes de resíduo.</p></div>
+  <div class="scenario-item"><b>Situação real</b><p>Balanço de massa conservativo (100 u) alinhado às classes da CONAMA 307/2002 com análise de sensibilidade.</p></div>
+  <div class="scenario-item"><b>Como testar</b><p>Suba a segregação na fonte e depois aumente a contaminação cruzada para ver no fluxo animado o desvio de volta ao aterro.</p></div>
+</section>
+
+<section class="panel controls-panel" aria-label="Parâmetros de segregação e triagem">
+  <h2>Parâmetros do canteiro e cenários comparativos</h2>
+  <div class="controls">
+    <label class="field">
+      <span>Separação na fonte: <output id="segOut" class="mono"></output></span>
+      <input type="range" id="segInput" min="0" max="100" step="1" value="70">
+    </label>
+    <label class="field">
+      <span>Reúso direto Classe A: <output id="reuseOut" class="mono"></output></span>
+      <input type="range" id="reuseInput" min="0" max="60" step="1" value="20">
+    </label>
+    <label class="field">
+      <span>Perda / rejeito na triagem: <output id="lossOut" class="mono"></output></span>
+      <input type="range" id="lossInput" min="0" max="40" step="1" value="12">
+    </label>
+    <label class="field">
+      <span>Contaminação cruzada: <output id="contamOut" class="mono"></output></span>
+      <input type="range" id="contamInput" min="0" max="100" step="5" value="50">
+    </label>
+    <label class="field">
+      <span>Vazamento irregular (misturado): <output id="leakOut" class="mono"></output></span>
+      <input type="range" id="leakInput" min="0" max="60" step="1" value="15">
+    </label>
+  </div>
+  <div class="presets">
+    <button type="button" data-preset="obra_nova">Obra nova (triagem padrão)</button>
+    <button type="button" data-preset="canteiro_exemplar">Canteiro exemplar (95% seg.)</button>
+    <button type="button" data-preset="sem_triagem">Sem separação na fonte (15%)</button>
+    <button type="button" data-preset="demolicao_seletiva">Demolição seletiva</button>
+    <button type="button" data-preset="demolicao_convencional">Demolição convencional</button>
+  </div>
+  <div id="errorBox" class="alert" role="alert" hidden></div>
+</section>
+
+<div class="grid">
+  <section class="panel" aria-label="Diagrama animado de fluxo de massa">
+    <div class="row">
+      <h2>Fluxo de massa (Classes A–D → 6 destinos)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">■ Circular</span>
+        <span class="gold">■ Aterro / Rejeito</span>
+        <span class="coral">■ Vazamento / D</span>
+      </div>
+    </div>
+    <canvas id="sankeyCanvas" role="img" aria-label="Diagrama de fluxo de massa partindo de 100 unidades nas Classes A, B, C e D, passando por segregação na fonte e fluxo misturado até os seis destinos finais."></canvas>
+    <small id="sankeyCaption"></small>
+  </section>
+
+  <section class="panel" aria-label="Sensibilidade à taxa de segregação na fonte">
+    <div class="row">
+      <h2>Sensibilidade à segregação na fonte (0%–100%)</h2>
+      <div class="legend" style="font-size:13px">
+        <span class="mint">━ Circular</span>
+        <span class="gold">━ Aterro+Rej.</span>
+        <span class="coral">━ Irregular</span>
+      </div>
+    </div>
+    <canvas id="sensitivityCanvas" role="img" aria-label="Gráfico mostrando como as frações de circularidade, aterro/rejeito e descarte irregular variam de zero a cem por cento de segregação na fonte."></canvas>
+    <small id="sensitivityCaption"></small>
+  </section>
+</div>
+
+<div class="bar">
+  <button type="button" id="playBtn">Animar fluxo</button>
+  <span style="color:#b4c9db;font-size:13px">Partículas proporcionais à massa em cada rota de destinação</span>
+</div>
+
+<div class="stats">
+  <div><span>Taxa circular (Reúso + Reciclagem)</span><b id="statCirc" class="mint"></b></div>
+  <div><span>Rejeito + Aterro controlado</span><b id="statLandfill" class="gold"></b></div>
+  <div><span>Descarte irregular (vazamento)</span><b id="statLeak" class="coral"></b></div>
+  <div><span>Conservação de massa</span><b id="statMass" class="mint"></b></div>
+</div>
+
+<section class="panel" style="margin-top:14px" aria-label="Balanço final por destino">
+  <div class="row">
+    <h2>Balanço de massa por destino final (base 100 u)</h2>
+    <small id="tableSummary"></small>
+  </div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Destino final</th>
+          <th>Massa (u)</th>
+          <th>Fração (%)</th>
+          <th>Classes predominantes</th>
+          <th>Enquadramento CONAMA 307</th>
+        </tr>
+      </thead>
+      <tbody id="sinkBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<details>
+  <summary>Revisão de literatura: CONAMA 307/2002, contaminação cruzada e vazamento</summary>
+  <p>A <strong>Resolução CONAMA 307/2002</strong> estabelece quatro classes para resíduos da construção e demolição (RCD): <strong>A</strong> (mineral reciclável como agregado: concreto, argamassa, cerâmica), <strong>B</strong> (recicláveis de outras cadeias: metal, madeira, papel, plástico, vidro), <strong>C</strong> (sem reciclagem economicamente viável no cenário local, ex.: gesso contaminado) e <strong>D</strong> (perigosos: tintas, solventes, óleos, amianto).</p>
+  <p>A literatura de análise de fluxo de massa (MFA) destaca dois gargalos recorrentes: (i) a <strong>contaminação cruzada</strong> no fluxo misturado, em que pequenas frações de gesso ou resíduos perigosos inviabilizam lotes inteiros de agregados Classe A para uso nobre; e (ii) os <strong>pontos de vazamento informal</strong> fora das usinas de triagem licenciadas (UTRs). Em obras de demolição, apenas a <em>demolição seletiva</em> eleva a taxa circular a patamares próximos de obras novas bem geridas.</p>
+</details>
+
+<details>
+  <summary>Origem dos dados, hipóteses e limites</summary>
+  <p>Cenário didático sintético normalizado em <code>100</code> unidades de massa, estruturado segundo as classes da Resolução CONAMA 307/2002 e diretrizes das normas ABNT NBR 15112–15116. Os documentos de graduação orientam o cenário conceitual, mas <strong>não há pesagens reais medidas nem metas regulatórias específicas validadas</strong>.</p>
+  <p>As taxas de contaminação, perda em UTR e descarte irregular são parâmetros exploratórios controlados, sem calibração estatística por município ou tipologia construtiva. Experimento didático que não substitui Plano de Gerenciamento de Resíduos da Construção Civil (PGRCC).</p>
+</details>
+</main>
+
+<script src="../../assets/lab-ui.js"></script>
+<script src="e08.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const sankeyCanvas = $("sankeyCanvas");
+const sensitivityCanvas = $("sensitivityCanvas");
+const { sizeCanvas } = LabUI;
+const fmt = (v, d = 1) => LabUI.fmt(v, d);
+const showError = (msg) => LabUI.showError($("errorBox"), msg);
+
+let activeComposition = {
+  totalMass: 100,
+  classA: 68,
+  classB: 22,
+  classC: 7,
+  classD: 3,
+};
+let animPhase = 0;
+let animRunning = true;
+let animFrame = 0;
+let lastFlow = null;
+
+function readParams() {
+  return {
+    ...activeComposition,
+    segregationRate: Number($("segInput").value) / 100,
+    reuseShareA: Number($("reuseInput").value) / 100,
+    triageLoss: Number($("lossInput").value) / 100,
+    contaminationFactor: Number($("contamInput").value) / 100,
+    informalLeakage: Number($("leakInput").value) / 100,
+  };
+}
+
+function drawFlowCanvas(flow) {
+  const { ctx, w, h } = sizeCanvas(sankeyCanvas);
+  const padX = 10;
+  const colLeft = padX + 92;
+  const colMid = w * 0.52;
+  const colRight = w - padX - 96;
+  const topY = 28;
+  const usableH = h - 50;
+  const p = flow.params;
+
+  // Source nodes (A, B, C, D)
+  const sources = [
+    { label: "Classe A", val: p.classA, color: "#80e2d3" },
+    { label: "Classe B", val: p.classB, color: "#76b9e8" },
+    { label: "Classe C", val: p.classC, color: "#ffd18c" },
+    { label: "Classe D", val: p.classD, color: "#ff9d87" },
+  ];
+  const srcGap = 6;
+  const srcAvail = usableH - srcGap * (sources.length - 1);
+  let y = topY;
+  sources.forEach((n) => {
+    n.y = y;
+    n.h = Math.max(4, (n.val / p.totalMass) * srcAvail);
+    n.cy = n.y + n.h * 0.5;
+    y += n.h + srcGap;
+  });
+
+  // Middle nodes (Segregated vs Mixed)
+  const midGap = 18;
+  const midAvail = usableH - midGap;
+  const hSeg = Math.max(6, (flow.stageTotals.segregated / p.totalMass) * midAvail);
+  const hMix = Math.max(6, (flow.stageTotals.mixed / p.totalMass) * midAvail);
+  const mids = [
+    { label: "Segregado", val: flow.stageTotals.segregated, y: topY, h: hSeg, cy: topY + hSeg * 0.5, color: "#80e2d3" },
+    { label: "Misturado", val: flow.stageTotals.mixed, y: topY + hSeg + midGap, h: hMix, cy: topY + hSeg + midGap + hMix * 0.5, color: "#ff9d87" },
+  ];
+
+  // Sink nodes (6 destinations)
+  const sinks = [
+    { label: "Reúso", val: flow.sinks.reuso, color: "#80e2d3" },
+    { label: "Reciclagem", val: flow.sinks.reciclagem, color: "#58cbb8" },
+    { label: "Rejeito UTR", val: flow.sinks.rejeitoTriagem, color: "#ffd18c" },
+    { label: "Aterro ctrl.", val: flow.sinks.aterroControlado, color: "#d6a461" },
+    { label: "Perigoso (D)", val: flow.sinks.destinacaoPerigosa, color: "#e67f68" },
+    { label: "Irregular", val: flow.sinks.descarteIrregular, color: "#ff5c5c" },
+  ];
+  const sinkGap = 5;
+  const sinkAvail = usableH - sinkGap * (sinks.length - 1);
+  y = topY;
+  sinks.forEach((n) => {
+    n.y = y;
+    n.h = Math.max(3, (n.val / p.totalMass) * sinkAvail);
+    n.cy = n.y + n.h * 0.5;
+    y += n.h + sinkGap;
+  });
+
+  // Draw ribbons + animated particles
+  const drawRibbon = (x1, y1, x2, y2, val, color) => {
+    if (val <= 0.1) return;
+    const lw = Math.max(1.2, (val / p.totalMass) * 44);
+    const cx1 = (x1 + x2) * 0.5;
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.24;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.bezierCurveTo(cx1, y1, cx1, y2, x2, y2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Animated pulse dot along bezier
+    const t = animPhase % 1;
+    const mt = 1 - t;
+    const px = mt * mt * mt * x1 + 3 * mt * mt * t * cx1 + 3 * mt * t * t * cx1 + t * t * t * x2;
+    const py = mt * mt * mt * y1 + 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t * y2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(2, Math.min(4.2, lw * 0.28)), 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  sources.forEach((src) => {
+    drawRibbon(colLeft + 10, src.cy, colMid - 10, mids[0].cy, src.val * p.segregationRate, "#80e2d3");
+    drawRibbon(colLeft + 10, src.cy, colMid - 10, mids[1].cy, src.val * (1 - p.segregationRate), "#ff9d87");
+  });
+
+  // Mid -> sinks (proportional visual links)
+  drawRibbon(colMid + 10, mids[0].cy, colRight - 10, sinks[0].cy, flow.sinks.reuso, "#80e2d3");
+  drawRibbon(colMid + 10, mids[0].cy, colRight - 10, sinks[1].cy, flow.stageTotals.segregated * 0.55, "#58cbb8");
+  drawRibbon(colMid + 10, mids[0].cy, colRight - 10, sinks[2].cy, flow.stageTotals.segregated * p.triageLoss, "#ffd18c");
+  drawRibbon(colMid + 10, mids[0].cy, colRight - 10, sinks[3].cy, p.classC * p.segregationRate, "#d6a461");
+  drawRibbon(colMid + 10, mids[0].cy, colRight - 10, sinks[4].cy, p.classD * p.segregationRate, "#e67f68");
+
+  drawRibbon(colMid + 10, mids[1].cy, colRight - 10, sinks[1].cy, Math.max(0, flow.sinks.reciclagem - (p.classA + p.classB) * p.segregationRate * (1 - p.triageLoss)), "#58cbb8");
+  drawRibbon(colMid + 10, mids[1].cy, colRight - 10, sinks[3].cy, flow.contaminatedClassAMass + p.classC * (1 - p.segregationRate) * (1 - p.informalLeakage), "#d6a461");
+  drawRibbon(colMid + 10, mids[1].cy, colRight - 10, sinks[5].cy, flow.sinks.descarteIrregular, "#ff5c5c");
+
+  // Draw bars and labels
+  sources.forEach((n) => {
+    ctx.fillStyle = n.color;
+    ctx.fillRect(colLeft, n.y, 10, n.h);
+    ctx.fillStyle = "#e9f1f6";
+    ctx.font = "10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${n.label} (${fmt(n.val, 0)})`, colLeft - 5, n.cy + 3.5);
+  });
+
+  mids.forEach((n) => {
+    ctx.fillStyle = n.color;
+    ctx.fillRect(colMid - 10, n.y, 20, n.h);
+    ctx.fillStyle = "#f6f4ec";
+    ctx.font = "10.5px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${n.label}`, colMid, n.y - 5 > 12 ? n.y - 5 : n.y + n.h + 12);
+    if (n.h >= 18) {
+      ctx.fillStyle = "#061326";
+      ctx.font = "600 10px ui-monospace, Consolas, monospace";
+      ctx.fillText(`${fmt(n.val, 0)}`, colMid, n.cy + 3.5);
+    }
+  });
+
+  sinks.forEach((n) => {
+    ctx.fillStyle = n.color;
+    ctx.fillRect(colRight - 10, n.y, 10, n.h);
+    ctx.fillStyle = "#e9f1f6";
+    ctx.font = "10.5px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText(`${n.label} ${fmt(n.val, 1)}`, colRight + 4, n.cy + 3.5);
+  });
+
+  $("sankeyCaption").textContent =
+    `Contaminação cruzada no misturado desvia ${fmt(flow.contaminatedClassAMass, 1)} u de Classe A para aterro controlado.`;
+}
+
+function drawSensitivity(params) {
+  const { ctx, w, h } = sizeCanvas(sensitivityCanvas);
+  const pad = { l: 46, r: 18, t: 24, b: 36 };
+  const plotW = w - pad.l - pad.r;
+  const plotH = h - pad.t - pad.b;
+
+  const sweep = E08.sweepSegregation(params, 20);
+  const X = (r) => pad.l + r * plotW;
+  const Y = (r) => h - pad.b - r * plotH;
+
+  ctx.strokeStyle = "#223447";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const f = i / 4;
+    const gx = X(f);
+    ctx.beginPath();
+    ctx.moveTo(gx, pad.t);
+    ctx.lineTo(gx, h - pad.b);
+    ctx.stroke();
+    ctx.fillStyle = "#9cb4c9";
+    ctx.font = "11px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${i * 25}%`, gx, h - 12);
+
+    const gy = Y(f);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, gy);
+    ctx.lineTo(w - pad.r, gy);
+    ctx.stroke();
+    ctx.textAlign = "right";
+    ctx.fillText(`${i * 25}%`, pad.l - 6, gy + 4);
+  }
+
+  const drawLine = (key, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    sweep.forEach((pt, idx) => {
+      const px = X(pt.segregationRate);
+      const py = Y(pt[key]);
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  };
+
+  drawLine("circularRate", "#80e2d3");
+  drawLine("landfillAndRejectRate", "#ffd18c");
+  drawLine("irregularRate", "#ff9d87");
+
+  // Current vertical marker
+  const cx = X(params.segregationRate);
+  ctx.strokeStyle = "rgba(246, 244, 236, 0.55)";
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx, pad.t);
+  ctx.lineTo(cx, h - pad.b);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const gain = (sweep[sweep.length - 1].circularRate - sweep[0].circularRate) * 100;
+  $("sensitivityCaption").textContent =
+    `Passar de 0% para 100% de segregação eleva a circularidade em +${fmt(gain, 1)} pontos percentuais.`;
+}
+
+function renderTable(flow) {
+  const rows = [
+    { name: "Reúso direto em obra", val: flow.sinks.reuso, cls: "Classe A", rule: "Prioridade máxima (não geração / reúso)" },
+    { name: "Reciclagem (agregados e cadeia externa)", val: flow.sinks.reciclagem, cls: "Classes A e B", rule: "Agregados reciclados / reciclagem industrial" },
+    { name: "Rejeito de triagem (UTR)", val: flow.sinks.rejeitoTriagem, cls: "Perda operacional A/B", rule: "Aterro licenciado para rejeitos" },
+    { name: "Aterro controlado / inertes", val: flow.sinks.aterroControlado, cls: "Classe C + A degradada", rule: "Sem reciclagem viável / contaminação" },
+    { name: "Destinação especial (perigosos)", val: flow.sinks.destinacaoPerigosa, cls: "Classe D", rule: "Logística reversa / incineração / aterro classe I" },
+    { name: "Descarte irregular (vazamento)", val: flow.sinks.descarteIrregular, cls: "Misturado fora da UTR", rule: "Passivo ambiental (não conforme)" },
+  ];
+
+  $("tableSummary").textContent =
+    `Composição: A ${activeComposition.classA}% · B ${activeComposition.classB}% · C ${activeComposition.classC}% · D ${activeComposition.classD}%`;
+
+  const htmlRows = rows.map(
+    (r) => `<tr>
+      <td>${r.name}</td>
+      <td class="mono">${fmt(r.val, 2)}</td>
+      <td class="mono">${fmt((r.val / flow.params.totalMass) * 100, 1)}%</td>
+      <td>${r.cls}</td>
+      <td>${r.rule}</td>
+    </tr>`
+  );
+  htmlRows.push(`<tr style="border-top:2px solid #486076">
+    <td><strong>TOTAL (conservação)</strong></td>
+    <td class="mono"><strong>${fmt(flow.sumSinks, 2)}</strong></td>
+    <td class="mono"><strong>100,0%</strong></td>
+    <td>Todas as classes</td>
+    <td>Erro: ${flow.massError < 1e-10 ? "0,00" : flow.massError.toExponential(1)}</td>
+  </tr>`);
+  $("sinkBody").innerHTML = htmlRows.join("");
+}
+
+function recompute() {
+  try {
+    const params = readParams();
+    $("segOut").textContent = `${fmt(params.segregationRate * 100, 0)}%`;
+    $("reuseOut").textContent = `${fmt(params.reuseShareA * 100, 0)}%`;
+    $("lossOut").textContent = `${fmt(params.triageLoss * 100, 0)}%`;
+    $("contamOut").textContent = `${fmt(params.contaminationFactor * 100, 0)}%`;
+    $("leakOut").textContent = `${fmt(params.informalLeakage * 100, 0)}%`;
+
+    lastFlow = E08.computeWasteFlow(params);
+    showError("");
+
+    $("statCirc").textContent = `${fmt(lastFlow.circularRate * 100, 1)}% (${fmt(lastFlow.circularMass, 1)} u)`;
+    $("statLandfill").textContent = `${fmt(lastFlow.landfillAndRejectRate * 100, 1)}%`;
+    $("statLeak").textContent = `${fmt(lastFlow.irregularRate * 100, 1)}% (${fmt(lastFlow.sinks.descarteIrregular, 1)} u)`;
+    $("statMass").textContent = `${fmt(lastFlow.sumSinks, 1)} / ${fmt(lastFlow.params.totalMass, 0)} u`;
+
+    drawFlowCanvas(lastFlow);
+    drawSensitivity(params);
+    renderTable(lastFlow);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+function tick() {
+  if (!animRunning) return;
+  animPhase = (animPhase + 0.006) % 1;
+  if (lastFlow) drawFlowCanvas(lastFlow);
+  animFrame = requestAnimationFrame(tick);
+}
+
+$("playBtn").addEventListener("click", () => {
+  animRunning = !animRunning;
+  $("playBtn").textContent = animRunning ? "Pausar fluxo" : "Animar fluxo";
+  if (animRunning) animFrame = requestAnimationFrame(tick);
+  else cancelAnimationFrame(animFrame);
+});
+
+for (const id of ["segInput", "reuseInput", "lossInput", "contamInput", "leakInput"]) {
+  $(id).addEventListener("input", recompute);
+}
+
+document.querySelectorAll("[data-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const p = E08.PRESETS[btn.dataset.preset];
+    if (!p) return;
+    activeComposition = {
+      totalMass: p.totalMass,
+      classA: p.classA,
+      classB: p.classB,
+      classC: p.classC,
+      classD: p.classD,
+    };
+    $("segInput").value = Math.round(p.segregationRate * 100);
+    $("reuseInput").value = Math.round(p.reuseShareA * 100);
+    $("lossInput").value = Math.round(p.triageLoss * 100);
+    $("contamInput").value = Math.round(p.contaminationFactor * 100);
+    $("leakInput").value = Math.round(p.informalLeakage * 100);
+    recompute();
+  });
+});
+
+window.addEventListener("resize", recompute);
+recompute();
+$("playBtn").textContent = "Pausar fluxo";
+animFrame = requestAnimationFrame(tick);
+</script>
+</html>
