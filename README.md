@@ -144,6 +144,12 @@ Acompanhe o destino de 100 unidades de resíduos. Compare cinco cenários de obr
 
 **[Executar E08 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e08.html)** · [Código](experiments/e/e08.js) · [Testes](tests/e08.test.mjs)
 
+### E09 · Flambagem de barras de aço e madeira
+
+Varie o comprimento, a seção e os vínculos para comparar a carga crítica de Euler e a esbeltez de quatro barras. Os exemplos usam referências históricas dos exercícios de 2017.
+
+**[Executar E09 no navegador](https://onirb.github.io/computational-science-lab/experiments/e/e09.html)** · [Código](experiments/e/e09.js) · [Testes](tests/e09.test.mjs)
+
 ### Galaxy Zoo · O aumento de dados melhora a classificação?
 
 Compare quatro configurações de CNN e explore as confusões entre classes nas 600 imagens de teste. Apenas a referência e a vencedora da validação foram avaliadas no teste.
